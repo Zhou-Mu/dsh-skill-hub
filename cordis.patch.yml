@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-skill-hub
+      name: '@local/dsh-skill-hub'
+      config:
+        dataDir: 'E:\dsh\skill-hub'

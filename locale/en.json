@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Skill Hub",
+    "description": "Browse and import community skills from skills.sh or GitHub links, write and save your own skills, and pick a saved skill from the composer or the new Skills sidebar page. Saved skills are registered with DSH and load on demand."
+  }
+}
