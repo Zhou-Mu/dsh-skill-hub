@@ -45,6 +45,7 @@ window.__ModuleLoader__.load({
       'library.copyFailed': 'Could not copy the path',
       'library.edit': 'Edit',
       'library.delete': 'Remove',
+      'library.source': 'Source',
       'library.modelOff': 'Model auto-load off',
       'library.userOff': 'Slash call off',
       'library.loadFailed': 'Couldn’t load the skill library',
@@ -102,6 +103,8 @@ window.__ModuleLoader__.load({
       'import.exists': 'A skill named “{name}” already exists. Remove or rename it first.',
       'import.existsShort': 'Already in library',
       'import.quota': 'Up to 80 files, 1 MiB per file, 8 MiB total.',
+      'import.urlRequired': 'Enter a link first.',
+      'import.contentRequired': 'Paste the SKILL.md content first.',
       'remote.loading': 'Loading remote skill…',
       'remote.failed': 'Couldn’t load this skill',
       'remote.close': 'Close',
@@ -163,6 +166,7 @@ window.__ModuleLoader__.load({
       'library.copyFailed': '复制路径失败',
       'library.edit': '编辑',
       'library.delete': '移除',
+      'library.source': '来源',
       'library.modelOff': '模型不自动加载',
       'library.userOff': '不能用 / 名称调用',
       'library.loadFailed': '技能库读取失败',
@@ -220,6 +224,8 @@ window.__ModuleLoader__.load({
       'import.exists': '已存在同名技能「{name}」，请先移除或重命名。',
       'import.existsShort': '已在技能库中',
       'import.quota': '最多 80 个文件，单文件 1 MiB、总计 8 MiB。',
+      'import.urlRequired': '请先输入链接。',
+      'import.contentRequired': '请先粘贴 SKILL.md 原文。',
       'remote.loading': '正在读取远程技能…',
       'remote.failed': '无法读取该技能',
       'remote.close': '关闭',
@@ -701,7 +707,7 @@ window.__ModuleLoader__.load({
         const previous = typeof document !== 'undefined' ? document.activeElement : null
         const node = cardRef.current
         if (node) {
-          const first = node.querySelector('input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href]')
+          const first = node.querySelector('.dshub-modal-body input:not([disabled]), .dshub-modal-body textarea:not([disabled]), .dshub-modal-body select:not([disabled]), .dshub-modal-body button:not([disabled]), .dshub-modal-footer button:not([disabled]), .dshub-modal-header button:not([disabled]), a[href]')
           const target = first || node
           try { target.focus({ preventScroll: true }) } catch { /* older focus options are harmless */ }
         }
@@ -958,7 +964,7 @@ window.__ModuleLoader__.load({
         const mode = modal.mode || 'url'
         const value = mode === 'url' ? (modal.url || '').trim() : (modal.content || '')
         if (value === '') {
-          patch({ error: mode === 'url' ? '请输入链接' : '请粘贴 SKILL.md 原文' })
+          patch({ error: mode === 'url' ? t('import.urlRequired') : t('import.contentRequired') })
           return
         }
         patch({ busy: true, error: null, preview: null })
@@ -1011,16 +1017,16 @@ window.__ModuleLoader__.load({
             h('label', { className: 'dshub-field-label', htmlFor: 'dshub-import-url' }, t('import.url')),
             h('input', {
               id: 'dshub-import-url', className: 'dshub-input', type: 'url', inputMode: 'url', autoComplete: 'off', spellCheck: false,
-              placeholder: t('import.urlPlaceholder'), value: modal.url || '', disabled: busy || Boolean(preview),
-              onChange: (event) => patch({ url: event.target.value }),
+              placeholder: t('import.urlPlaceholder'), value: modal.url || '', disabled: busy,
+              onChange: (event) => patch({ url: event.target.value, preview: null, error: null }),
             }),
             h('p', { className: 'dshub-field-hint' }, t('import.urlHint')))
           : h('div', { className: 'dshub-field' },
             h('label', { className: 'dshub-field-label', htmlFor: 'dshub-import-content' }, t('import.paste')),
             h('textarea', {
               id: 'dshub-import-content', className: 'dshub-textarea dshub-code-area dshub-import-textarea',
-              placeholder: t('import.pastePlaceholder'), value: modal.content || '', disabled: busy || Boolean(preview), spellCheck: false,
-              onChange: (event) => patch({ content: event.target.value }),
+              placeholder: t('import.pastePlaceholder'), value: modal.content || '', disabled: busy, spellCheck: false,
+              onChange: (event) => patch({ content: event.target.value, preview: null, error: null }),
             }),
             h('p', { className: 'dshub-field-hint' }, t('import.pasteHint'))),
         !preview ? h('p', { className: 'dshub-search-hint' }, t('import.quota')) : null,
@@ -1065,13 +1071,13 @@ window.__ModuleLoader__.load({
       return h(Modal, {
         t, title: modal.result?.name || t('search.preview'), subtitle: modal.result?.source || '', onClose, busy, wide: true, footer,
       },
-      loading ? h('div', { className: 'dshub-loading-panel' }, h('span', { className: 'dshub-spinner dshub-spinner-lg' }), h('span', null, t('remote.loading'))) : null,
-      !loading && modal.error ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-        h(ErrorBanner, { message: modal.error, t }),
-        modal.result?.url ? h('a', { className: 'dshub-link-btn', href: modal.result.url, target: '_blank', rel: 'noopener noreferrer' }, t('search.view'), h(Glyph, { name: 'external', size: 12 })) : null) : null,
-      preview ? (modal.error ? h(ErrorBanner, { message: modal.error, t }) : null) : null,
-      preview && existing ? h(ErrorBanner, { message: fill(t('import.exists'), { name: preview.name }), t }) : null,
-      preview ? h(RemotePreview, { preview, t, showSingleFileNote: false }) : null)
+      loading
+        ? h('div', { className: 'dshub-loading-panel' }, h('span', { className: 'dshub-spinner dshub-spinner-lg' }), h('span', null, t('remote.loading')))
+        : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+          modal.error ? h(ErrorBanner, { message: modal.error, t }) : null,
+          modal.error && modal.result?.url ? h('a', { className: 'dshub-link-btn', href: modal.result.url, target: '_blank', rel: 'noopener noreferrer' }, t('search.view'), h(Glyph, { name: 'external', size: 12 })) : null,
+          preview && existing ? h(ErrorBanner, { message: fill(t('import.exists'), { name: preview.name }), t }) : null,
+          preview ? h(RemotePreview, { preview, t, showSingleFileNote: false }) : null))
     }
 
     function DeleteModal({ t, modal, onClose, onDeleted, seq, setModal }) {
@@ -1277,7 +1283,7 @@ window.__ModuleLoader__.load({
           h('button', { type: 'submit', className: 'dshub-btn dshub-btn-primary dshub-search-submit', disabled: discover.loading || discover.query.trim() === '' },
             discover.loading ? h('span', { className: 'dshub-spinner' }) : null, t('search.button'))),
           h('div', { className: 'dshub-try-row' },
-            h('span', null, `${t('search.try')}：`),
+            h('span', null, `${t('search.try')}: `),
             ...TOPICS.map((topic) => h('button', { key: topic, type: 'button', className: 'dshub-chip', disabled: discover.loading, onClick: () => searchFor(topic) }, topic))),
           h('p', { className: 'dshub-search-hint' }, t('search.hint')),
           discover.loading
@@ -1331,8 +1337,10 @@ window.__ModuleLoader__.load({
         }, h(Glyph, { name: toast.kind === 'error' ? 'alert' : 'check', size: 16 }), h('span', null, toast.text)) : null)
     }
 
+    const selectInputState = (state) => state
+
     function ComposerSkillPicker({ t, openHub, inputActions, useInput }) {
-      const input = useInput((state) => state)
+      const input = useInput(selectInputState)
       const [open, setOpen] = useState(false)
       const [pos, setPos] = useState(null)
       const [state, setState] = useState({ loading: false, skills: [], error: null, query: '' })
@@ -1388,13 +1396,17 @@ window.__ModuleLoader__.load({
           close()
         }
         const onViewportChange = () => close()
+        const onScroll = (event) => {
+          if (popRef.current && event.target instanceof Node && popRef.current.contains(event.target)) return
+          close()
+        }
         document.addEventListener('pointerdown', onPointerDown, true)
         window.addEventListener('resize', onViewportChange)
-        window.addEventListener('scroll', onViewportChange, true)
+        window.addEventListener('scroll', onScroll, true)
         return () => {
           document.removeEventListener('pointerdown', onPointerDown, true)
           window.removeEventListener('resize', onViewportChange)
-          window.removeEventListener('scroll', onViewportChange, true)
+          window.removeEventListener('scroll', onScroll, true)
         }
       }, [open, close])
 
