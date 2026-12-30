@@ -445,11 +445,6 @@ window.__ModuleLoader__.load({
 }
 .dshub-card:hover { border-color: var(--dsw-alias-border-l2); }
 .dshub-card-head { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
-.dshub-skill-glyph {
-  flex: none; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-brand-primary);
-  font-size: 15px; font-weight: 700; text-transform: uppercase;
-}
 .dshub-card-heading { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .dshub-card-name {
   margin: 0; font-size: 14px; line-height: 20px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -701,10 +696,6 @@ window.__ModuleLoader__.load({
 }
 .dshub-pick-item:hover, .dshub-pick-item[data-active="true"] { background: var(--dsw-alias-bg-layer-2); }
 .dshub-pick-item:disabled { opacity: 0.52; cursor: default; }
-.dshub-pick-item-glyph {
-  flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-brand-primary); font-size: 12px; font-weight: 700; text-transform: uppercase;
-}
 .dshub-pick-item-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .dshub-pick-item-name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 17px; font-weight: 650; overflow-wrap: anywhere; }
 .dshub-pick-item-desc { color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -925,7 +916,6 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dshub-preview' },
         h('div', { className: 'dshub-preview-head' },
           h('div', { className: 'dshub-preview-id' },
-            h('div', { className: 'dshub-skill-glyph', 'aria-hidden': true }, (preview.name || '?').slice(0, 1)),
             h('div', { style: { minWidth: 0, flex: 1 } },
               h('h3', { className: 'dshub-preview-name' }, preview.name),
               h('div', { className: 'dshub-badges', style: { marginTop: '5px' } },
@@ -958,7 +948,6 @@ window.__ModuleLoader__.load({
       if (!skill.userInvocable) warnings.push(t('library.userOff'))
       return h('article', { className: 'dshub-card' },
         h('div', { className: 'dshub-card-head' },
-          h('div', { className: 'dshub-skill-glyph', 'aria-hidden': true }, (skill.name || '?').slice(0, 1)),
           h('div', { className: 'dshub-card-heading' },
             h('h3', { className: 'dshub-card-name', title: skill.name }, skill.name),
             h('div', { className: 'dshub-badges' },
@@ -995,7 +984,6 @@ window.__ModuleLoader__.load({
             h(Glyph, { name: 'file', size: 11 }), isSkillHub ? 'SkillHub' : 'skills.sh'),
           h('span', { className: 'dshub-result-installs' }, `${formatCount(result.installs)} ${metric}`)),
         h('div', { className: 'dshub-card-head' },
-          h('div', { className: 'dshub-skill-glyph', 'aria-hidden': true }, (result.name || '?').slice(0, 1)),
           h('div', { className: 'dshub-card-heading' },
             h('h3', { className: 'dshub-card-name', title: result.name }, result.name),
             h('div', { className: 'dshub-card-source', title: sourceText }, result.version ? `${sourceText} · v${result.version}` : sourceText))),
@@ -1029,7 +1017,6 @@ window.__ModuleLoader__.load({
           categoryName ? h('span', { className: 'dshub-badge dshub-badge-muted' }, categoryName) : null,
           item.publisherVerified ? h('span', { className: 'dshub-badge dshub-badge-accent' }, h(Glyph, { name: 'check', size: 10 }), t('catalog.verifiedBadge')) : null),
         h('div', { className: 'dshub-card-head' },
-          h('div', { className: 'dshub-skill-glyph', 'aria-hidden': true }, (item.name || '?').slice(0, 1)),
           h('div', { className: 'dshub-card-heading' },
             h('h3', { className: 'dshub-card-name', title: item.name }, item.name),
             h('div', { className: 'dshub-card-source', title: item.sourceLabel }, item.sourceLabel))),
@@ -1946,7 +1933,6 @@ window.__ModuleLoader__.load({
                 onMouseEnter: enabled ? () => setActive(selectIndex) : undefined,
                 onClick: enabled ? () => pick(skill) : undefined,
               },
-              h('span', { className: 'dshub-pick-item-glyph', 'aria-hidden': true }, skill.name.slice(0, 1)),
               h('span', { className: 'dshub-pick-item-copy' },
                 h('span', { className: 'dshub-pick-item-name' }, `/${skill.name}`),
                 h('span', { className: 'dshub-pick-item-desc' }, skill.description || '')),
