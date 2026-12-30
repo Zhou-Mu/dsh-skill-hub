@@ -216,7 +216,8 @@ test('SkillHub search, page/canonical import, file verification, and install', a
     assert.match(resolved.sourceUrl, /^https:\/\/skillhub\.cn\/skills\/demo\/skillhub-demo/)
     assert.deepEqual(resolved.files.map(file => file.path), ['SKILL.md', 'references/guide.md'])
     assert.equal(resolved.body, '# Demo\nDo the thing.')
-    assert.ok(calls.some(url => url.includes('/files?version=1.2.3')))
+    assert.ok(calls.some(url => url === 'https://api.skillhub.cn/api/v1/skills/skillhub-demo?namespace=demo'))
+    assert.ok(calls.some(url => url.includes('/files?version=1.2.3&namespace=demo')))
 
     const installed = await hub.installImport(resolved.importId)
     assert.equal(installed.origin, 'skillhub')
@@ -258,6 +259,91 @@ test('combined search keeps working when one source is unavailable', async () =>
     assert.equal(found.sources['skills.sh'].ok, true)
     assert.equal(found.results.length, 1)
     assert.equal(found.results[0].origin, 'skills.sh')
+  } finally { await cleanup() }
+})
+
+test('SkillHub catalog browsing mirrors website filters and pagination', async () => {
+  let categoryCalls = 0
+  const calls = []
+  const fetchImpl = async (url) => {
+    calls.push(String(url))
+    const parsed = new URL(url)
+    if (parsed.pathname === '/api/v1/categories') {
+      categoryCalls += 1
+      return json({ count: 2, items: [
+        { key: 'content-creation', name: '内容创作', nameEn: 'Content Creation', sortOrder: 20, active: true },
+        { key: 'office-efficiency', name: '办公效率', nameEn: 'Office Efficiency', sortOrder: 10, active: true },
+        { key: 'inactive', name: '已下线', sortOrder: 0, active: false },
+      ] })
+    }
+    if (parsed.pathname === '/api/skills') {
+      return json({ code: 0, message: 'success', data: { total: 55, skills: [
+        {
+          slug: 'weekly-demo', name: '周报演示', ownerName: 'demo', version: '1.4.0',
+          namespace: { canonicalName: '@demo/weekly-demo', handle: 'demo', publicSlug: 'weekly-demo' },
+          downloads: 100, installs: 10, stars: 5, description_zh: '生成周报的演示技能',
+          category: 'office-efficiency', subCategories: [{ key: 'docs', name: '文档处理' }],
+          labels: { requires_api_key: 'true', pricing_type: 'paid' }, source: 'community',
+          publisher: { verified: true, name: 'Demo Inc' }, claim_state: 'unclaimed',
+        },
+        {
+          slug: 'weekly-demo', name: '周报演示（企业版）', ownerName: 'zcwl', version: '0.1.0',
+          namespace: { canonicalName: '@zcwl/weekly-demo', handle: 'zcwl', publicSlug: 'weekly-demo' },
+          downloads: 20, installs: 0, stars: 1, description_zh: '同名不同命名空间的演示技能',
+          category: 'office-efficiency', labels: { requires_api_key: 'false' }, source: 'enterprise',
+          claim_state: 'unclaimed',
+        },
+      ] } })
+    }
+    return json({}, 404)
+  }
+  const { hub, cleanup } = await makeHub(fetchImpl)
+  try {
+    const first = await hub.getSkillHubCategories()
+    const second = await hub.getSkillHubCategories()
+    assert.deepEqual(first.map(item => item.key), ['office-efficiency', 'content-creation'])
+    assert.equal(second.length, 2)
+    assert.equal(categoryCalls, 1)
+
+    const page = await hub.browseSkillHub({
+      page: 2, pageSize: 24, keyword: '周报', source: 'community', category: 'office-efficiency',
+      apiKey: 'required', price: 'paid', sort: 'trending',
+    })
+    assert.equal(page.total, 55)
+    assert.equal(page.page, 2)
+    assert.equal(page.hasMore, true)
+    assert.equal(page.items.length, 2)
+    const item = page.items[0]
+    assert.equal(item.slug, 'weekly-demo')
+    assert.equal(item.name, '周报演示')
+    assert.equal(item.version, '1.4.0')
+    assert.equal(item.requiresApiKey, true)
+    assert.equal(item.isPaid, true)
+    assert.equal(item.publisherVerified, true)
+    assert.equal(item.sourceTag, 'SkillHub')
+    assert.deepEqual(item.subCategories, ['文档处理'])
+    assert.equal(item.category, 'office-efficiency')
+    assert.equal(item.downloads, 100)
+    assert.equal(item.stars, 5)
+    assert.equal(item.url, 'https://skillhub.cn/skills/demo/weekly-demo')
+    assert.equal(item.namespace, 'demo')
+    assert.equal(page.items[0].id, 'skillhub:@demo/weekly-demo')
+    assert.equal(page.items[1].id, 'skillhub:@zcwl/weekly-demo')
+    assert.notEqual(page.items[0].id, page.items[1].id)
+
+    const request = new URL(calls[calls.length - 1])
+    assert.equal(request.searchParams.get('page'), '2')
+    assert.equal(request.searchParams.get('pageSize'), '24')
+    assert.equal(request.searchParams.get('sortBy'), 'score')
+    assert.equal(request.searchParams.get('order'), 'desc')
+    assert.equal(request.searchParams.get('keyword'), '周报')
+    assert.equal(request.searchParams.get('source'), 'community')
+    assert.equal(request.searchParams.get('category'), 'office-efficiency')
+    assert.equal(request.searchParams.get('labels'), 'pricing_type:paid,requires_api_key:true')
+
+    await assert.rejects(() => hub.browseSkillHub({ source: 'invalid' }), (error) => error.code === 'invalid-source')
+    await assert.rejects(() => hub.browseSkillHub({ sort: 'bad' }), (error) => error.code === 'invalid-query')
+    await assert.rejects(() => hub.browseSkillHub({ page: 0 }), (error) => error.code === 'invalid-query')
   } finally { await cleanup() }
 })
 

@@ -78,6 +78,17 @@ export function apply(ctx, config = {}) {
       return { skill: publicSkill(await hub.getSkill(body.name), true) }
     }],
     ['search', async (body) => hub.search(body.query, { source: body.source })],
+    ['skillhub/browse', async (body) => hub.browseSkillHub({
+      page: body.page,
+      pageSize: body.pageSize,
+      keyword: body.keyword,
+      source: body.source,
+      category: body.category,
+      apiKey: body.apiKey,
+      price: body.price,
+      sort: body.sort,
+    })],
+    ['skillhub/categories', async () => ({ items: await hub.getSkillHubCategories() })],
     ['resolve', async (body) => hub.resolveUrl(body.url)],
     ['resolve-content', async (body) => hub.resolveContent(body.content, body.sourceUrl)],
     ['install', async (body) => ({ skill: publicSkill(await hub.installImport(body.importId), false) })],

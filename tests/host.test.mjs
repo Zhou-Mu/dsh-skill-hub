@@ -33,6 +33,7 @@ test('host registers routes, provider, and serves save/list/get/delete', async (
     const harness = makeContext(tmp)
     assert.deepEqual([...harness.routes.keys()].sort(), [
       'get', 'install', 'list', 'resolve', 'resolve-content', 'save', 'search', 'delete',
+      'skillhub/browse', 'skillhub/categories',
     ].map((name) => `/api/dsh-skill-hub/${name}`).sort())
     assert.equal(typeof harness.getProviderFactory(), 'function')
 

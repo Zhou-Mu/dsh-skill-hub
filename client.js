@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const ReactDOM = require('react-dom')
     const h = React.createElement
-    const { useState, useEffect, useRef, useCallback, useMemo } = React
+    const { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore } = React
     const NS = 'dshSkillHub'
     const API = '/api/dsh-skill-hub'
     const PANEL_ID = 'skill-hub'
@@ -20,9 +20,9 @@ window.__ModuleLoader__.load({
       'action.new': 'New skill',
       'action.import': 'Import from link',
       'action.refresh': 'Refresh',
-      'search.placeholder': 'Search SkillHub and skills.sh — React, weekly report, docs…',
+      'search.placeholder': 'Search skills.sh — React, testing, docs…',
       'search.button': 'Search',
-      'search.hint': 'Search covers SkillHub (China-optimized) and skills.sh. SkillHub skills are read through the official file API and verified with SHA-256.',
+      'search.hint': 'Search is powered by skills.sh. GitHub-hosted skills can be saved after preview.',
       'search.try': 'Try',
       'search.sourcesLabel': 'Sources',
       'search.sourceAll': 'All sources',
@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
       'search.sourceSkillsSh': 'skills.sh',
       'search.degraded': '{source} is temporarily unavailable; showing results from the other source.',
       'search.downloads': 'downloads',
+      'search.stars': 'stars',
       'search.loading': 'Searching skills.sh…',
       'search.empty': 'No skills matched. Try another keyword.',
       'search.emptyPrompt': 'Search by task, tool, or topic to discover community skills.',
@@ -40,6 +41,40 @@ window.__ModuleLoader__.load({
       'search.view': 'View source',
       'search.count': '{count} results',
       'search.noSnapshot': 'No snapshot',
+      'discover.modeLabel': 'Discovery mode',
+      'discover.modeSkillHub': 'SkillHub catalog',
+      'discover.modeSkillsSh': 'skills.sh search',
+      'catalog.title': 'All skills',
+      'catalog.subtitle': 'Browse the complete public SkillHub catalog with the same rankings and filters as skillhub.cn.',
+      'catalog.total': '{total} skills · {loaded} loaded',
+      'catalog.searchPlaceholder': 'Search skill name, description, or keyword…',
+      'catalog.sortLabel': 'Ranking and pricing',
+      'catalog.sortStars': 'Most starred',
+      'catalog.sortTrending': 'Trending',
+      'catalog.sortNew': 'Recently added',
+      'catalog.paySkill': 'Pay Skill',
+      'catalog.sourceAll': 'All publishers',
+      'catalog.sourceClawhub': 'ClawHub',
+      'catalog.sourceSkillHub': 'SkillHub',
+      'catalog.categoryAll': 'All categories',
+      'catalog.categoryLoadFailed': 'Couldn’t load categories',
+      'catalog.apiKeyAll': 'API key (any)',
+      'catalog.apiKeyRequired': 'Needs API key',
+      'catalog.apiKeyNone': 'No API key',
+      'catalog.clearFilters': 'Clear filters',
+      'catalog.clearAll': 'Clear all filters',
+      'catalog.loading': 'Loading the SkillHub catalog…',
+      'catalog.loadingMore': 'Loading more…',
+      'catalog.loadMore': 'Load more',
+      'catalog.loadedCount': 'Showing {loaded} of {total}',
+      'catalog.allShown': 'All {count} skills loaded',
+      'catalog.emptyTitle': 'No matching skills',
+      'catalog.emptyBody': 'Try a different keyword or clear some filters.',
+      'catalog.apiKeyBadge': 'Needs API key',
+      'catalog.paidBadge': 'Paid',
+      'catalog.verifiedBadge': 'Verified publisher',
+      'catalog.enterpriseBadge': 'Enterprise',
+      'catalog.noDescription': 'No description',
       'library.loading': 'Loading saved skills…',
       'library.emptyTitle': 'No saved skills yet',
       'library.emptyBody': 'Write your own workflow as a reusable skill, or import one from skills.sh or a link.',
@@ -149,9 +184,9 @@ window.__ModuleLoader__.load({
       'action.new': '新建技能',
       'action.import': '从链接导入',
       'action.refresh': '刷新',
-      'search.placeholder': '搜索 SkillHub / skills.sh，例如 React、周报、文档…',
+      'search.placeholder': '搜索 skills.sh，例如 React、测试、文档…',
       'search.button': '搜索',
-      'search.hint': '搜索覆盖 SkillHub（国内优先）与 skills.sh；SkillHub 技能通过官方文件接口读取，并逐个校验 SHA-256。',
+      'search.hint': '搜索由 skills.sh 提供；GitHub 来源的社区技能可在预览后一键保存到技能库。',
       'search.try': '试试',
       'search.sourcesLabel': '来源',
       'search.sourceAll': '全部来源',
@@ -159,6 +194,7 @@ window.__ModuleLoader__.load({
       'search.sourceSkillsSh': 'skills.sh',
       'search.degraded': '{source} 暂时不可用，当前仅显示其他来源的结果。',
       'search.downloads': '次下载',
+      'search.stars': '收藏',
       'search.loading': '正在搜索 skills.sh…',
       'search.empty': '没有找到相关技能，换个关键词试试。',
       'search.emptyPrompt': '按任务、工具或主题搜索社区技能，例如 React、设计、文档。',
@@ -169,6 +205,40 @@ window.__ModuleLoader__.load({
       'search.view': '查看来源',
       'search.count': '找到 {count} 个技能',
       'search.noSnapshot': '暂无下载快照',
+      'discover.modeLabel': '发现方式',
+      'discover.modeSkillHub': 'SkillHub 技能广场',
+      'discover.modeSkillsSh': 'skills.sh 搜索',
+      'catalog.title': '全部技能',
+      'catalog.subtitle': '浏览 SkillHub 全部公开技能，提供与 skillhub.cn 相同的榜单、来源、分类和 API Key 筛选。',
+      'catalog.total': '共 {total} 个技能 · 已加载 {loaded} 个',
+      'catalog.searchPlaceholder': '搜索技能名称、描述或关键词…',
+      'catalog.sortLabel': '榜单与付费筛选',
+      'catalog.sortStars': '收藏榜',
+      'catalog.sortTrending': '飙升榜',
+      'catalog.sortNew': '最近上新',
+      'catalog.paySkill': 'Pay Skill',
+      'catalog.sourceAll': '所有来源',
+      'catalog.sourceClawhub': 'ClawHub',
+      'catalog.sourceSkillHub': 'SkillHub',
+      'catalog.categoryAll': '所有场景分类',
+      'catalog.categoryLoadFailed': '分类加载失败',
+      'catalog.apiKeyAll': 'API Key（不限）',
+      'catalog.apiKeyRequired': '需要 API Key',
+      'catalog.apiKeyNone': '无需 API Key',
+      'catalog.clearFilters': '清除筛选',
+      'catalog.clearAll': '清除所有筛选',
+      'catalog.loading': '正在读取 SkillHub 技能广场…',
+      'catalog.loadingMore': '正在加载更多…',
+      'catalog.loadMore': '加载更多',
+      'catalog.loadedCount': '已展示 {loaded} / {total}',
+      'catalog.allShown': '已展示全部 {count} 个 Skill',
+      'catalog.emptyTitle': '没有找到匹配的技能',
+      'catalog.emptyBody': '换个关键词，或清除部分筛选条件后再试。',
+      'catalog.apiKeyBadge': '需配置 API Key',
+      'catalog.paidBadge': '付费',
+      'catalog.verifiedBadge': '企业认证',
+      'catalog.enterpriseBadge': '企业',
+      'catalog.noDescription': '暂无简介',
       'library.loading': '正在读取技能库…',
       'library.emptyTitle': '还没有保存的技能',
       'library.emptyBody': '把自己的工作方法写成可复用的技能，或者从 skills.sh 与链接导入别人的技能。',
@@ -463,6 +533,58 @@ window.__ModuleLoader__.load({
 .dshub-result-installs { color: var(--dsw-alias-label-secondary); font-size: 11px; white-space: nowrap; }
 .dshub-card-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .dshub-result-actions { display: flex; align-items: center; gap: 8px; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--dsw-alias-border-l1); flex-wrap: wrap; }
+.dshub-discover { display: flex; flex-direction: column; gap: 14px; }
+.dshub-discover-mode { align-self: flex-start; }
+.dshub-mode-note { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+.dshub-catalog { display: flex; flex-direction: column; gap: 13px; }
+.dshub-catalog-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.dshub-sort-tabs {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px; max-width: 100%;
+  border-radius: 10px; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l1); flex-wrap: wrap;
+}
+.dshub-sort-tab {
+  height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12.5px; font-weight: 550;
+  white-space: nowrap; cursor: pointer; transition: background 120ms ease, color 120ms ease;
+}
+.dshub-sort-tab:hover { color: var(--dsw-alias-label-primary); }
+.dshub-sort-tab[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); }
+.dshub-sort-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+.dshub-filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dshub-select-wrap { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+.dshub-select-icon { position: absolute; left: 10px; pointer-events: none; color: var(--dsw-alias-label-secondary); }
+.dshub-select-chevron { position: absolute; right: 9px; pointer-events: none; color: var(--dsw-alias-label-secondary); }
+.dshub-select {
+  appearance: none; -webkit-appearance: none; height: 34px; max-width: 230px; padding: 0 28px 0 31px;
+  border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; outline: none;
+}
+.dshub-select:hover { background: var(--dsw-alias-bg-layer-2); }
+.dshub-select:focus-visible { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px var(--dsw-alias-bg-base), 0 0 0 3.5px var(--dsw-alias-brand-primary); }
+.dshub-select:disabled { opacity: 0.55; cursor: default; }
+.dshub-select option { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); }
+.dshub-select-range { max-width: 250px; }
+.dshub-catalog-summary { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; margin-top: 3px; }
+.dshub-section-title { margin: 0; font-size: 16px; line-height: 23px; font-weight: 650; }
+.dshub-catalog-meta { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.dshub-catalog-card { min-height: 100%; }
+.dshub-catalog-card .dshub-result-actions { margin-top: auto; padding-top: 12px; }
+.dshub-catalog-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+.dshub-catalog-card .dshub-result-desc { -webkit-line-clamp: 3; min-height: 54px; }
+.dshub-catalog-no-desc { color: var(--dsw-alias-state-idle-primary); }
+.dshub-catalog-card .dshub-badges { margin-top: 9px; }
+.dshub-catalog-stats {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 11px;
+  color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px;
+}
+.dshub-catalog-stats strong { color: var(--dsw-alias-label-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dshub-catalog-version {
+  margin-left: auto; padding: 2px 6px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; line-height: 15px;
+}
+.dshub-catalog-footer { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0 2px; }
+.dshub-catalog-footer-text { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+.dshub-skeleton.dshub-catalog-skeleton { height: 236px; }
 .dshub-skeleton { height: 170px; border-radius: 14px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); opacity: 0.65; position: relative; overflow: hidden; }
 .dshub-skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--dsw-alias-bg-layer-2), transparent); animation: dshub-shimmer 1.3s ease-in-out infinite; }
 @keyframes dshub-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
@@ -615,11 +737,11 @@ window.__ModuleLoader__.load({
 }
 `
 
-    function Glyph({ name, size = 16, strokeWidth = 1.7 }) {
+    function Glyph({ name, size = 16, strokeWidth = 1.7, className }) {
       const common = {
         width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
         strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
-        style: { display: 'block', flex: 'none' },
+        className: className || undefined, style: { display: 'block', flex: 'none' },
       }
       switch (name) {
         case 'search':
@@ -632,6 +754,8 @@ window.__ModuleLoader__.load({
           return h('svg', common, h('path', { d: 'M5.5 5.2A2.5 2.5 0 0 1 8 2.7h9.5v15.8H8a2.5 2.5 0 0 0-2.5 2.5V5.2Z' }), h('path', { d: 'M5.5 21a2.5 2.5 0 0 0 2.5-2.5V5.2' }))
         case 'compass':
           return h('svg', common, h('circle', { cx: 12, cy: 12, r: 8.5 }), h('path', { d: 'm15.4 8.6-1.8 5-5 1.8 1.8-5 5-1.8Z' }))
+        case 'key':
+          return h('svg', common, h('circle', { cx: 7.5, cy: 15, r: 3.5 }), h('path', { d: 'm10.2 12.7 8.3-8.3 2.4 2.4M15.3 7.6l2.4 2.4' }))
         case 'refresh':
           return h('svg', common, h('path', { d: 'M20 11a8 8 0 0 0-14.2-4.5L4 8.3' }), h('path', { d: 'M4 4v4.3h4.3M4 13a8 8 0 0 0 14.2 4.5L20 15.7' }), h('path', { d: 'M20 20v-4.3h-4.3' }))
         case 'copy':
@@ -676,6 +800,11 @@ window.__ModuleLoader__.load({
       if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`
       if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K`
       return String(n)
+    }
+
+    function formatNumber(value) {
+      const n = Number(value)
+      return Number.isFinite(n) ? n.toLocaleString() : '0'
     }
 
     function formatDate(value) {
@@ -879,6 +1008,311 @@ window.__ModuleLoader__.load({
           h('span', { style: { flex: 1 } }),
           h('a', { className: 'dshub-link-btn', href: result.url, target: '_blank', rel: 'noopener noreferrer' },
             t('search.view'), h(Glyph, { name: 'external', size: 12 }))))
+    }
+
+    const SORT_OPTIONS = [
+      ['stars', 'catalog.sortStars'],
+      ['trending', 'catalog.sortTrending'],
+      ['updated_at', 'catalog.sortNew'],
+    ]
+    const INITIAL_CATALOG_FILTERS = { keyword: '', source: 'all', category: '', apiKey: 'all', price: 'all', sort: 'stars' }
+    const CATALOG_PAGE_SIZE = 24
+
+    function CatalogCard({ item, t, categoriesMap, onPreview }) {
+      const categoryName = item.category ? (categoriesMap.get(item.category) || item.category) : ''
+      const sourceTag = item.sourceTag === 'enterprise' ? t('catalog.enterpriseBadge') : item.sourceTag
+      const subCategories = Array.isArray(item.subCategories) ? item.subCategories.slice(0, 2) : []
+      const hasTags = item.requiresApiKey || item.isPaid || subCategories.length > 0
+      return h('article', { className: 'dshub-card dshub-catalog-card' },
+        h('div', { className: 'dshub-catalog-tags' },
+          h('span', { className: `dshub-badge${item.sourceTag === 'ClawHub' ? ' dshub-badge-muted' : ' dshub-badge-accent'}` }, sourceTag),
+          categoryName ? h('span', { className: 'dshub-badge dshub-badge-muted' }, categoryName) : null,
+          item.publisherVerified ? h('span', { className: 'dshub-badge dshub-badge-accent' }, h(Glyph, { name: 'check', size: 10 }), t('catalog.verifiedBadge')) : null),
+        h('div', { className: 'dshub-card-head' },
+          h('div', { className: 'dshub-skill-glyph', 'aria-hidden': true }, (item.name || '?').slice(0, 1)),
+          h('div', { className: 'dshub-card-heading' },
+            h('h3', { className: 'dshub-card-name', title: item.name }, item.name),
+            h('div', { className: 'dshub-card-source', title: item.sourceLabel }, item.sourceLabel))),
+        h('p', { className: `dshub-result-desc${item.description ? '' : ' dshub-catalog-no-desc'}`, title: item.description || '' }, item.description || t('catalog.noDescription')),
+        hasTags ? h('div', { className: 'dshub-badges' },
+          item.isPaid ? h('span', { className: 'dshub-badge dshub-badge-accent' }, t('catalog.paidBadge')) : null,
+          item.requiresApiKey ? h('span', { className: 'dshub-badge dshub-badge-warn' }, t('catalog.apiKeyBadge')) : null,
+          subCategories.map((name) => h('span', { key: name, className: 'dshub-badge dshub-badge-muted' }, name))) : null,
+        h('div', { className: 'dshub-catalog-stats' },
+          h('span', null, h('strong', null, formatCount(item.downloads)), ' ', t('search.downloads')),
+          h('span', { className: 'dshub-meta-dot', 'aria-hidden': true }),
+          h('span', null, h('strong', null, formatCount(item.stars)), ' ', t('search.stars')),
+          item.version ? h('span', { className: 'dshub-catalog-version' }, `v${item.version}`) : null),
+        h('div', { className: 'dshub-result-actions' },
+          h('button', { type: 'button', className: 'dshub-btn dshub-btn-primary dshub-btn-sm', onClick: () => onPreview(item) },
+            h(Glyph, { name: 'sparkles', size: 13 }), t('search.preview')),
+          h('span', { style: { flex: 1 } }),
+          h('a', { className: 'dshub-link-btn', href: item.url, target: '_blank', rel: 'noopener noreferrer' },
+            t('search.view'), h(Glyph, { name: 'external', size: 12 }))))
+    }
+
+    function SkillHubCatalog({ t, onPreview, preferEnglish }) {
+      const [filters, setFilters] = useState(INITIAL_CATALOG_FILTERS)
+      const [searchInput, setSearchInput] = useState('')
+      const [catalog, setCatalog] = useState({ items: [], total: 0, page: 0, hasMore: false, loading: true, loadingMore: false, error: null, loadMoreError: null })
+      const [categories, setCategories] = useState({ items: [], loading: true, error: null })
+      const catalogSeq = useRef(0)
+      const categorySeq = useRef(0)
+
+      const loadCategories = useCallback(async () => {
+        const seq = ++categorySeq.current
+        setCategories((prev) => ({ ...prev, loading: true, error: null }))
+        const result = await api('skillhub/categories', {})
+        if (seq !== categorySeq.current) return
+        if (result.ok) setCategories({ items: result.value.items || [], loading: false, error: null })
+        else setCategories((prev) => ({ ...prev, loading: false, error: result.error.message }))
+      }, [])
+
+      const loadCatalog = useCallback(async (pageToLoad, append, activeFilters) => {
+        const seq = ++catalogSeq.current
+        if (append) setCatalog((prev) => ({ ...prev, loadingMore: true, loadMoreError: null }))
+        else setCatalog((prev) => ({
+          ...prev, items: [], total: 0, page: 0, hasMore: false, loading: true, loadingMore: false, error: null, loadMoreError: null,
+        }))
+        const result = await api('skillhub/browse', { ...activeFilters, page: pageToLoad, pageSize: CATALOG_PAGE_SIZE })
+        if (seq !== catalogSeq.current) return
+        if (!result.ok) {
+          if (append) setCatalog((prev) => ({ ...prev, loadingMore: false, loadMoreError: result.error.message }))
+          else setCatalog((prev) => ({ ...prev, loading: false, loadingMore: false, error: result.error.message }))
+          return
+        }
+        const value = result.value
+        setCatalog((prev) => {
+          if (append) {
+            const seen = new Set(prev.items.map((item) => item.id))
+            return {
+              ...prev, items: [...prev.items, ...(value.items || []).filter((item) => !seen.has(item.id))],
+              total: value.total || 0, page: value.page || pageToLoad, hasMore: Boolean(value.hasMore),
+              loadingMore: false, loadMoreError: null, error: null,
+            }
+          }
+          return {
+            items: value.items || [], total: value.total || 0, page: value.page || pageToLoad,
+            hasMore: Boolean(value.hasMore), loading: false, loadingMore: false, error: null, loadMoreError: null,
+          }
+        })
+      }, [])
+
+      useEffect(() => {
+        void loadCategories()
+        return () => {
+          categorySeq.current += 1
+          catalogSeq.current += 1
+        }
+      }, [loadCategories])
+      useEffect(() => { void loadCatalog(1, false, filters) }, [filters, loadCatalog])
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          const keyword = searchInput.trim()
+          setFilters((prev) => prev.keyword === keyword ? prev : { ...prev, keyword })
+        }, 360)
+        return () => clearTimeout(timer)
+      }, [searchInput])
+
+      const categoryLabel = useCallback((category) => (
+        preferEnglish && typeof category.nameEn === 'string' && category.nameEn !== '' ? category.nameEn : category.name
+      ), [preferEnglish])
+      const categoriesMap = useMemo(() => new Map(categories.items.map((item) => [item.key, categoryLabel(item)])), [categories.items, categoryLabel])
+      const hasActiveFilters = filters.keyword !== '' || filters.source !== 'all' || filters.category !== '' || filters.apiKey !== 'all' || filters.price !== 'all'
+
+      const submitSearch = (event) => {
+        event.preventDefault()
+        const keyword = searchInput.trim()
+        if (filters.keyword === keyword) {
+          if (!catalog.loading) void loadCatalog(1, false, filters)
+        } else {
+          setFilters((prev) => ({ ...prev, keyword }))
+        }
+      }
+      const selectSort = (value) => {
+        setFilters((prev) => prev.sort === value && prev.price === 'all' ? prev : { ...prev, sort: value, price: 'all' })
+      }
+      const togglePaid = () => {
+        setFilters((prev) => prev.price === 'paid'
+          ? { ...prev, price: 'all' }
+          : { ...prev, price: 'paid', sort: 'stars', category: prev.category === 'pay-skill' ? '' : prev.category })
+      }
+      const setFilter = (key, value) => setFilters((prev) => ({ ...prev, [key]: value }))
+      const clearFilters = () => {
+        setSearchInput('')
+        setFilters({ ...INITIAL_CATALOG_FILTERS })
+      }
+      const loadMore = () => {
+        if (catalog.loading || catalog.loadingMore || !catalog.hasMore) return
+        void loadCatalog(catalog.page + 1, true, filters)
+      }
+
+      let resultsNode
+      if (catalog.loading && catalog.items.length === 0) {
+        resultsNode = h('div', { className: 'dshub-grid', 'aria-busy': 'true', 'aria-label': t('catalog.loading') },
+          Array.from({ length: 6 }, (_, index) => h('div', { key: index, className: 'dshub-skeleton dshub-catalog-skeleton' })))
+      } else if (catalog.error && catalog.items.length === 0) {
+        resultsNode = h(ErrorBanner, { message: catalog.error, t, busy: catalog.loading, onRetry: () => void loadCatalog(1, false, filters) })
+      } else if (!catalog.loading && catalog.items.length === 0) {
+        resultsNode = h('div', { className: 'dshub-empty' },
+          h('div', { className: 'dshub-empty-icon' }, h(Glyph, { name: 'search', size: 26 })),
+          h('h3', null, t('catalog.emptyTitle')),
+          h('p', null, t('catalog.emptyBody')),
+          hasActiveFilters ? h('div', { className: 'dshub-empty-actions' },
+            h('button', { type: 'button', className: 'dshub-btn dshub-btn-secondary', onClick: clearFilters }, t('catalog.clearAll'))) : null)
+      } else {
+        resultsNode = [
+          h('div', { key: 'grid', className: 'dshub-grid' },
+            catalog.items.map((item) => h(CatalogCard, { key: item.id, item, t, categoriesMap, onPreview }))),
+          h('div', { key: 'footer', className: 'dshub-catalog-footer' },
+            catalog.loadMoreError ? h(ErrorBanner, {
+              message: catalog.loadMoreError, t, busy: catalog.loadingMore,
+              onRetry: () => void loadCatalog(catalog.page + 1, true, filters),
+            }) : null,
+            catalog.hasMore
+              ? h('button', { type: 'button', className: 'dshub-btn dshub-btn-secondary', disabled: catalog.loadingMore, onClick: loadMore },
+                catalog.loadingMore ? h('span', { className: 'dshub-spinner' }) : h(Glyph, { name: 'chevronDown', size: 15 }),
+                catalog.loadingMore ? t('catalog.loadingMore') : t('catalog.loadMore'),
+                h('span', { className: 'dshub-pick-hint' }, `· ${fill(t('catalog.loadedCount'), { loaded: formatNumber(catalog.items.length), total: formatNumber(catalog.total) })}`))
+              : h('span', { className: 'dshub-catalog-footer-text' }, fill(t('catalog.allShown'), { count: formatNumber(catalog.items.length) }))),
+        ]
+      }
+
+      return h('div', { className: 'dshub-catalog' },
+        h('div', { className: 'dshub-catalog-summary' },
+          h('div', null,
+            h('h3', { className: 'dshub-section-title' }, t('catalog.title')),
+            h('p', { className: 'dshub-mode-note' }, t('catalog.subtitle'))),
+          h('span', { className: 'dshub-catalog-meta' },
+            catalog.loading && catalog.items.length === 0
+              ? t('catalog.loading')
+              : fill(t('catalog.total'), { total: formatNumber(catalog.total), loaded: formatNumber(catalog.items.length) }))),
+        h('form', { className: 'dshub-search-form', role: 'search', onSubmit: submitSearch },
+          h('div', { className: 'dshub-search-box' },
+            h(Glyph, { name: 'search', size: 16 }),
+            h('input', {
+              className: 'dshub-input', type: 'search', value: searchInput, 'aria-label': t('catalog.searchPlaceholder'),
+              placeholder: t('catalog.searchPlaceholder'), maxLength: 80, autoComplete: 'off', spellCheck: false,
+              onChange: (event) => setSearchInput(event.target.value),
+            })),
+          h('button', { type: 'submit', className: 'dshub-btn dshub-btn-primary dshub-search-submit' }, t('search.button'))),
+        h('div', { className: 'dshub-catalog-bar' },
+          h('div', { className: 'dshub-sort-tabs', role: 'group', 'aria-label': t('catalog.sortLabel') },
+            SORT_OPTIONS.map(([value, label]) => h('button', {
+              key: value, type: 'button', className: 'dshub-sort-tab',
+              'aria-pressed': filters.price !== 'paid' && filters.sort === value || false, onClick: () => selectSort(value),
+            }, t(label))),
+            h('button', {
+              type: 'button', className: 'dshub-sort-tab', 'aria-pressed': filters.price === 'paid', onClick: togglePaid,
+            }, t('catalog.paySkill'))),
+          hasActiveFilters ? h('button', { type: 'button', className: 'dshub-link-btn', onClick: clearFilters }, t('catalog.clearFilters')) : null),
+        h('div', { className: 'dshub-filter-row' },
+          h('label', { className: 'dshub-select-wrap' },
+            h(Glyph, { name: 'link', size: 14, className: 'dshub-select-icon' }),
+            h('select', {
+              className: 'dshub-select', 'aria-label': t('catalog.sourceAll'), value: filters.source,
+              onChange: (event) => setFilter('source', event.target.value),
+            },
+            h('option', { value: 'all' }, t('catalog.sourceAll')),
+            h('option', { value: 'clawhub' }, t('catalog.sourceClawhub')),
+            h('option', { value: 'community' }, t('catalog.sourceSkillHub'))),
+            h(Glyph, { name: 'chevronDown', size: 12, className: 'dshub-select-chevron' })),
+          h('label', { className: 'dshub-select-wrap' },
+            h(Glyph, { name: 'compass', size: 14, className: 'dshub-select-icon' }),
+            h('select', {
+              className: 'dshub-select', 'aria-label': t('catalog.categoryAll'), value: filters.category,
+              disabled: categories.loading && categories.items.length === 0,
+              onChange: (event) => setFilter('category', event.target.value),
+            },
+            h('option', { value: '' }, t('catalog.categoryAll')),
+            categories.items.map((category) => h('option', {
+              key: category.key, value: category.key, disabled: filters.price === 'paid' && category.key === 'pay-skill',
+            }, categoryLabel(category)))),
+            h(Glyph, { name: 'chevronDown', size: 12, className: 'dshub-select-chevron' })),
+          h('label', { className: 'dshub-select-wrap' },
+            h(Glyph, { name: 'key', size: 14, className: 'dshub-select-icon' }),
+            h('select', {
+              className: 'dshub-select', 'aria-label': t('catalog.apiKeyAll'), value: filters.apiKey,
+              onChange: (event) => setFilter('apiKey', event.target.value),
+            },
+            h('option', { value: 'all' }, t('catalog.apiKeyAll')),
+            h('option', { value: 'required' }, t('catalog.apiKeyRequired')),
+            h('option', { value: 'none' }, t('catalog.apiKeyNone'))),
+            h(Glyph, { name: 'chevronDown', size: 12, className: 'dshub-select-chevron' })),
+          categories.error ? h('button', { type: 'button', className: 'dshub-link-btn', onClick: () => void loadCategories() },
+            h(Glyph, { name: 'alert', size: 13 }), `${t('catalog.categoryLoadFailed')} · ${t('library.retry')}`) : null,
+          categories.loading && categories.items.length === 0 ? h('span', { className: 'dshub-meta-dot', 'aria-hidden': true }) : null),
+        resultsNode)
+    }
+
+    function SkillsShSearch({ t, onPreview }) {
+      const [state, setState] = useState({ query: '', results: [], loading: false, error: null, searched: false })
+      const seq = useRef(0)
+      useEffect(() => () => { seq.current += 1 }, [])
+      const runSearch = async (query) => {
+        const q = (query ?? state.query).trim()
+        if (q === '') return
+        const current = ++seq.current
+        setState((prev) => ({ ...prev, query: q, loading: true, error: null, searched: true }))
+        const result = await api('search', { query: q, source: 'skills.sh' })
+        if (current !== seq.current) return
+        if (result.ok) setState({ query: q, results: result.value.results || [], loading: false, error: null, searched: true })
+        else setState((prev) => ({ ...prev, query: q, results: [], loading: false, error: result.error.message, searched: true }))
+      }
+      const searchFor = (topic) => {
+        setState((prev) => ({ ...prev, query: topic }))
+        void runSearch(topic)
+      }
+      let resultsNode
+      if (state.loading) {
+        resultsNode = h('div', { className: 'dshub-loading-row' }, h('span', { className: 'dshub-spinner' }), h('span', null, t('search.loading')))
+      } else if (state.error) {
+        resultsNode = h('div', { style: { marginTop: '6px' } }, h(ErrorBanner, { message: `${t('search.error')}: ${state.error}`, t, busy: state.loading, onRetry: () => void runSearch(state.query) }))
+      } else if (!state.searched) {
+        resultsNode = h('div', { className: 'dshub-empty', style: { marginTop: '4px', padding: '44px 20px' } },
+          h('div', { className: 'dshub-empty-icon' }, h(Glyph, { name: 'compass', size: 28 })),
+          h('p', { style: { marginTop: 0 } }, t('search.emptyPrompt')))
+      } else if (state.results.length === 0) {
+        resultsNode = h('div', { className: 'dshub-empty', style: { marginTop: '4px', padding: '44px 20px' } },
+          h('div', { className: 'dshub-empty-icon' }, h(Glyph, { name: 'search', size: 26 })),
+          h('p', { style: { marginTop: 0 } }, t('search.empty')))
+      } else {
+        resultsNode = [
+          h('div', { key: 'head', className: 'dshub-results-head' },
+            h('span', { className: 'dshub-results-count' }, fill(t('search.count'), { count: state.results.length })),
+            h('span', { className: 'dshub-inline-meta' }, 'skills.sh')),
+          h('div', { key: 'grid', className: 'dshub-grid' },
+            state.results.map((result) => h(DiscoverCard, { key: result.id, result, t, onPreview }))),
+        ]
+      }
+      return h('div', { className: 'dshub-search-block' },
+        h('form', {
+          className: 'dshub-search-form', role: 'search',
+          onSubmit: (event) => { event.preventDefault(); void runSearch(state.query) },
+        },
+        h('div', { className: 'dshub-search-box' },
+          h(Glyph, { name: 'search', size: 16 }),
+          h('input', {
+            className: 'dshub-input', type: 'search', value: state.query, 'aria-label': t('search.placeholder'),
+            placeholder: t('search.placeholder'), maxLength: 80, autoComplete: 'off', spellCheck: false,
+            onChange: (event) => { const value = event.target.value; setState((prev) => ({ ...prev, query: value })) },
+          })),
+        h('button', { type: 'submit', className: 'dshub-btn dshub-btn-primary dshub-search-submit', disabled: state.loading || state.query.trim() === '' },
+          state.loading ? h('span', { className: 'dshub-spinner' }) : null, t('search.button'))),
+        h('div', { className: 'dshub-try-row' },
+          h('span', null, `${t('search.try')}: `),
+          ...TOPICS.map((topic) => h('button', { key: topic, type: 'button', className: 'dshub-chip', disabled: state.loading, onClick: () => searchFor(topic) }, topic))),
+        h('p', { className: 'dshub-search-hint' }, t('search.hint')),
+        resultsNode)
+    }
+
+    function DiscoverView({ t, onPreview, preferEnglish }) {
+      const [mode, setMode] = useState('skillhub')
+      return h('div', { className: 'dshub-discover' },
+        h('div', { className: 'dshub-segmented dshub-discover-mode', role: 'group', 'aria-label': t('discover.modeLabel') },
+          h('button', { type: 'button', 'aria-pressed': mode === 'skillhub', onClick: () => setMode('skillhub') }, t('discover.modeSkillHub')),
+          h('button', { type: 'button', 'aria-pressed': mode === 'skills.sh', onClick: () => setMode('skills.sh') }, t('discover.modeSkillsSh'))),
+        mode === 'skillhub' ? h(SkillHubCatalog, { t, onPreview, preferEnglish }) : h(SkillsShSearch, { t, onPreview }))
     }
 
     function EditModal({ t, modal, setModal, onClose, onSaved, seq, book }) {
@@ -1136,16 +1570,16 @@ window.__ModuleLoader__.load({
       h('p', { style: { margin: 0, fontSize: '13px', lineHeight: '21px', color: 'var(--dsw-alias-label-secondary)' } }, fill(t('delete.body'), { name: modal.skill.name })))
     }
 
-    function SkillHubPage({ t }) {
+    function SkillHubPage({ t, readLocale, subscribeLocale }) {
+      const activeLocale = useSyncExternalStore(subscribeLocale, readLocale, () => 'zh')
+      const preferEnglish = String(activeLocale || '').toLowerCase().startsWith('en')
       const [tab, setTab] = useState('library')
       const [library, setLibrary] = useState({ skills: [], dataDir: '', loading: true, error: null })
-      const [discover, setDiscover] = useState({ query: '', source: 'all', results: [], sources: null, partial: false, searched: false, loading: false, error: null })
       const [modal, setModal] = useState(null)
       const [toast, setToast] = useState(null)
       const modalSeq = useRef(0)
       const toastTimer = useRef(null)
       const librarySeq = useRef(0)
-      const searchSeq = useRef(0)
       const libraryNames = useMemo(() => new Set(library.skills.map((skill) => skill.name)), [library.skills])
 
       const notify = useCallback((text, kind = 'success') => {
@@ -1157,7 +1591,6 @@ window.__ModuleLoader__.load({
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
         modalSeq.current += 1
         librarySeq.current += 1
-        searchSeq.current += 1
       }, [])
 
       const loadLibrary = useCallback(async () => {
@@ -1233,29 +1666,6 @@ window.__ModuleLoader__.load({
         void loadLibrary()
       }
 
-      const runSearch = async (query, sourceOverride) => {
-        const q = (query ?? discover.query).trim()
-        if (q === '') return
-        const source = sourceOverride ?? discover.source
-        const seq = ++searchSeq.current
-        setDiscover((prev) => ({ ...prev, query: q, source, loading: true, error: null, searched: true }))
-        const result = await api('search', { query: q, source })
-        if (seq !== searchSeq.current) return
-        if (result.ok) {
-          setDiscover((prev) => ({
-            ...prev, query: q, source, results: result.value.results || [], sources: result.value.sources || null,
-            partial: Boolean(result.value.partial), searched: true, loading: false, error: null,
-          }))
-        } else {
-          setDiscover((prev) => ({
-            ...prev, query: q, source, results: [], sources: null, partial: false, loading: false, error: result.error.message,
-          }))
-        }
-      }
-      const searchFor = (topic) => {
-        setDiscover((prev) => ({ ...prev, query: topic }))
-        void runSearch(topic)
-      }
       const copyPath = async () => {
         try {
           if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
@@ -1301,10 +1711,6 @@ window.__ModuleLoader__.load({
         },
           h(Glyph, { name: 'compass', size: 15 }), t('tab.discover')))
 
-      const failedSources = discover.sources
-        ? Object.entries(discover.sources).filter(([, status]) => status && status.ok === false).map(([name]) => name === 'skillhub' ? 'SkillHub' : 'skills.sh')
-        : []
-
       let content = null
       if (tab === 'library') {
         if (library.loading && library.skills.length === 0) {
@@ -1333,62 +1739,7 @@ window.__ModuleLoader__.load({
           ]
         }
       } else {
-        content = h('div', { className: 'dshub-search-block' },
-          h('form', {
-            className: 'dshub-search-form', role: 'search',
-            onSubmit: (event) => { event.preventDefault(); void runSearch(discover.query) },
-          },
-          h('div', { className: 'dshub-search-box' },
-            h(Glyph, { name: 'search', size: 16 }),
-            h('input', {
-              className: 'dshub-input', type: 'search', value: discover.query, 'aria-label': t('search.placeholder'),
-              placeholder: t('search.placeholder'), maxLength: 80, autoComplete: 'off', spellCheck: false,
-              onChange: (event) => setDiscover((prev) => ({ ...prev, query: event.target.value })),
-            })),
-          h('button', { type: 'submit', className: 'dshub-btn dshub-btn-primary dshub-search-submit', disabled: discover.loading || discover.query.trim() === '' },
-            discover.loading ? h('span', { className: 'dshub-spinner' }) : null, t('search.button'))),
-          h('div', { className: 'dshub-try-row', role: 'group', 'aria-label': t('search.sourcesLabel') },
-            h('span', null, `${t('search.sourcesLabel')}: `),
-            ...[
-              ['all', t('search.sourceAll')],
-              ['skillhub', t('search.sourceSkillHub')],
-              ['skills.sh', t('search.sourceSkillsSh')],
-            ].map(([value, label]) => h('button', {
-              key: value, type: 'button', className: 'dshub-chip', 'aria-pressed': discover.source === value, disabled: discover.loading,
-              onClick: () => {
-                if (discover.source === value) return
-                setDiscover((prev) => ({ ...prev, source: value }))
-                if (discover.searched && discover.query.trim() !== '') void runSearch(discover.query, value)
-              },
-            }, label))),
-          h('div', { className: 'dshub-try-row' },
-            h('span', null, `${t('search.try')}: `),
-            ...TOPICS.map((topic) => h('button', { key: topic, type: 'button', className: 'dshub-chip', disabled: discover.loading, onClick: () => searchFor(topic) }, topic))),
-          h('p', { className: 'dshub-search-hint' }, t('search.hint')),
-          discover.loading
-            ? h('div', { className: 'dshub-loading-row' }, h('span', { className: 'dshub-spinner' }), h('span', null, t('search.loading')))
-            : discover.error
-              ? h('div', { style: { marginTop: '6px' } }, h(ErrorBanner, { message: `${t('search.error')}: ${discover.error}`, t, busy: discover.loading, onRetry: () => void runSearch(discover.query) }))
-              : !discover.searched
-                ? h('div', { className: 'dshub-empty', style: { marginTop: '8px', padding: '44px 20px' } },
-                  h('div', { className: 'dshub-empty-icon' }, h(Glyph, { name: 'compass', size: 28 })),
-                  h('p', { style: { marginTop: 0 } }, t('search.emptyPrompt')))
-                : discover.results.length === 0
-                  ? h('div', { className: 'dshub-empty', style: { marginTop: '8px', padding: '44px 20px' } },
-                    h('div', { className: 'dshub-empty-icon' }, h(Glyph, { name: 'search', size: 26 })),
-                    h('p', { style: { marginTop: 0 } }, t('search.empty')))
-                  : [
-                    ...(failedSources.length > 0
-                      ? [h('div', { key: 'partial', className: 'dshub-notice' },
-                        h(Glyph, { name: 'alert', size: 15 }),
-                        h('span', null, fill(t('search.degraded'), { source: failedSources.join(' / ') })))]
-                      : []),
-                    h('div', { key: 'head', className: 'dshub-results-head' },
-                      h('span', { className: 'dshub-results-count' }, fill(t('search.count'), { count: discover.results.length })),
-                      h('span', { className: 'dshub-inline-meta' }, discover.source === 'skillhub' ? 'SkillHub' : discover.source === 'skills.sh' ? 'skills.sh' : 'SkillHub + skills.sh')),
-                    h('div', { key: 'grid', className: 'dshub-grid' },
-                      discover.results.map((result) => h(DiscoverCard, { key: result.id, result, t, onPreview: openRemote }))),
-                  ])
+        content = h(DiscoverView, { t, onPreview: openRemote, preferEnglish })
       }
 
       let modalNode = null
@@ -1646,7 +1997,14 @@ window.__ModuleLoader__.load({
           const layout = ctx.get('layout')
           if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(PANEL_ID)
         }
-        const Page = (props) => h(SkillHubPage, { t: props.t || t })
+        const readLocale = () => {
+          try {
+            const snapshot = ctx.locale.getSnapshot()
+            return snapshot && typeof snapshot.active === 'string' ? snapshot.active : 'zh'
+          } catch { return 'zh' }
+        }
+        const subscribeLocale = (listener) => ctx.locale.subscribe(listener)
+        const Page = (props) => h(SkillHubPage, { t: props.t || t, readLocale, subscribeLocale })
         const Icon = (owner = {}) => h(Glyph, { name: 'skills', size: owner.size || 16 })
         const Picker = (props) => h(ComposerSkillPicker, { t: props.t || t, openHub, inputActions: props.inputActions, useInput: props.useInput })
 

@@ -8,7 +8,8 @@
 
 - **侧栏独立的“技能”页面**：在“插件市场”和“自动化任务”之间新增入口，点击后查看“我的技能”和“发现技能”。
 - **输入框直接选技能**：对话输入框左侧新增“技能”按钮，可按名称或简介筛选，点击后自动把 `/技能名 ` 填进当前消息，并回到输入框继续输入。
-- **发现社区技能**：同时搜索 **SkillHub（国内优先）** 与 skills.sh，可按“全部来源 / SkillHub / skills.sh”筛选；读取简介、指令正文和文件清单后保存到本地技能库。某一个来源暂时不可用时，会自动保留另一个来源的结果并提示。
+- **SkillHub 技能广场**：“发现技能”默认进入 **SkillHub 技能广场**，可浏览全部公开技能，不需要先输入关键词。每页 24 个技能，可不断“加载更多”直到全部展示；页面顶部显示接口返回的实时总数。筛选与排序复刻 `skillhub.cn`：收藏榜 / 飙升榜 / 最近上新 / Pay Skill、发布来源、场景分类、是否需要 API Key、关键词搜索和一键清除筛选。
+- **skills.sh 搜索**：同一个“发现技能”页可切换到 **skills.sh 搜索**，按关键词检索并预览导入 GitHub 来源的社区技能。
 - **多种导入方式**：
   - SkillHub 技能页面链接，或 `@作者/技能名` 规范名
   - skills.sh 技能页面链接
@@ -69,7 +70,15 @@
 
 ### 发现和导入别人的技能
 
-- 打开 **技能 → 发现技能**，输入关键词或点击推荐主题（React、Next.js、Testing 等），选择来源（默认同时搜索 SkillHub 和 skills.sh）。点击 **预览并获取**，确认简介、指令正文和文件清单后保存。
+- 打开 **技能 → 发现技能**，默认显示 **SkillHub 技能广场**：顶部有搜索框、榜单标签和筛选下拉框，底部每次加载 24 个技能。点击任意技能的 **预览并获取**，确认简介、指令正文和文件清单后保存。
+- 技能广场的筛选项：
+  - 榜单：**收藏榜**、**飙升榜**、**最近上新**；
+  - **Pay Skill**：只看付费技能；开启后按收藏榜排序并自动清除 `pay-skill` 分类，切回其他榜单会自动退出 Pay Skill；
+  - **所有来源 / ClawHub / SkillHub**：对应 SkillHub API 的 `source=clawhub / community`；
+  - **所有场景分类**：运行时从 `/api/v1/categories` 获取，包含“`pay-skill` 分类在 Pay Skill 模式下禁用”的原站联动；
+  - **API Key（不限）/ 需要 API Key / 无需 API Key**：对应 `requires_api_key` 标签；
+  - **清除筛选**：仅在关键词、来源、分类、API Key 或 Pay Skill 生效时出现。
+- 切换到 **skills.sh 搜索** 后，可输入关键词或点击推荐主题（React、Next.js、Testing 等）搜索 skills.sh；点击 **预览并获取** 确认后保存。
 - 点击右上角 **从链接导入**，粘贴 SkillHub 或 skills.sh 页面、GitHub 技能目录、`SKILL.md` 原文链接，输入 `@作者/技能名`，或者直接粘贴完整的 `SKILL.md` 内容后保存。
 
 支持的链接示例：
@@ -123,11 +132,15 @@ E:\dsh\skill-hub\
 SkillHub 的接入方式参考了其官方安装说明与开源 Open API 文档：
 
 - 搜索：`GET https://api.skillhub.cn/api/skills?keyword=...&page=1&pageSize=16&sortBy=downloads&order=desc`
+- 技能广场列表：`GET https://api.skillhub.cn/api/skills?page=1&pageSize=24&sortBy=stars&order=desc`，可附加 `keyword`、`category`、`source` 和 `labels`；榜单映射为 `stars`（收藏榜）、`score`（飙升榜）、`updated_at`（最近上新）、`downloads`（下载量），Pay Skill 对应 `labels=pricing_type:paid`
+- 分类字典：`GET https://api.skillhub.cn/api/v1/categories`
 - 详情：`GET https://api.skillhub.cn/api/v1/skills/{slug}`
 - 文件清单：`GET https://api.skillhub.cn/api/v1/skills/{slug}/files`
 - 单文件内容：`GET https://api.skillhub.cn/api/v1/skills/{slug}/file?path=...&version=...`
 
-插件不会安装或执行 SkillHub CLI，而是直接调用上述免登录公开接口：先按文件清单预检数量和大小，再逐个下载文件并核对大小与 SHA-256，最后写入技能库。下载和文件读取都受插件原有的 80 个文件、单文件 1 MiB、总计 8 MiB 限制；如果 SkillHub 技能超出限制，会在预览阶段给出明确错误。官方接口采用共享资源，遇到 `429` 或网络失败时可以在界面重试，或在技能页面复制 `SKILL.md` 后使用“粘贴 SKILL.md”导入。
+插件不会安装或执行 SkillHub CLI，也不会一次性下载全部几十万个技能；技能广场通过上面的分页接口按需加载，页面上显示实时总数，点击“加载更多”可一直翻到最后一页。导入技能时，插件先按文件清单预检数量和大小，再逐个下载文件并核对大小与 SHA-256，最后写入技能库。下载和文件读取都受插件原有的 80 个文件、单文件 1 MiB、总计 8 MiB 限制；如果 SkillHub 技能超出限制，会在预览阶段给出明确错误。官方接口采用共享资源，遇到 `429` 或网络失败时可以在界面重试，或在技能页面复制 `SKILL.md` 后使用“粘贴 SKILL.md”导入。
+
+SkillHub 中可能存在“同一 slug、不同命名空间/作者”的技能（例如不同企业各有一个 `agent-browser`）。技能广场会保留这些独立条目，不会按 slug 错误合并；读取详情和文件时会附带 `namespace` 参数，确保预览和导入对应到卡片上的正确作者。
 
 SkillHub 官方资料：
 
@@ -171,6 +184,7 @@ node tests/host.test.mjs
 - frontmatter 解析与序列化，未知字段保留，旧字段拒绝
 - 新建、编辑、改名、删除、冲突处理与 provider 输出
 - SkillHub 搜索、详情/文件清单读取、SHA-256 校验、页面与 `@作者/技能名` 导入
+- SkillHub 技能广场：分类字典、关键词/来源/分类/API Key/Pay Skill 筛选、榜单映射、分页合并与分类缓存
 - skills.sh 搜索、技能快照解析、确认后安装及过期导入凭据
 - 两个搜索来源的合并结果与单源故障降级
 - GitHub 技能目录递归导入

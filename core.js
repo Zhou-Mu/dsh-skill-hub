@@ -302,6 +302,60 @@ function stripTrailingSlash(value) {
   return value.replace(/\/+$/, '')
 }
 
+function parseSkillHubRow(row) {
+  if (row === null || typeof row !== 'object') return null
+  const slug = typeof row.slug === 'string' ? row.slug.trim() : ''
+  const name = typeof row.name === 'string' ? row.name.trim() : ''
+  if (!slug || !name || slug.length > 200) return null
+  const namespace = row.namespace && typeof row.namespace === 'object' ? row.namespace : {}
+  const owner = typeof namespace.handle === 'string' && namespace.handle !== ''
+    ? namespace.handle
+    : (typeof row.ownerName === 'string' && row.ownerName !== '' ? row.ownerName : 'skillhub')
+  const canonical = typeof namespace.canonicalName === 'string' && namespace.canonicalName !== ''
+    ? namespace.canonicalName
+    : `@${owner}/${slug}`
+  const description = typeof row.description_zh === 'string' && row.description_zh.trim() !== ''
+    ? row.description_zh.trim()
+    : (typeof row.description === 'string' ? row.description.trim() : '')
+  const downloads = Number.isFinite(row.downloads) ? row.downloads : (Number.isFinite(row.installs) ? row.installs : 0)
+  const installs = Number.isFinite(row.installs) ? row.installs : 0
+  const stars = Number.isFinite(row.stars) ? row.stars : 0
+  const labels = row.labels && typeof row.labels === 'object' ? row.labels : {}
+  const subCategories = Array.isArray(row.subCategories)
+    ? row.subCategories.map(item => item && typeof item.name === 'string' ? item.name : '').filter(Boolean).slice(0, 4)
+    : []
+  const publisher = row.publisher && typeof row.publisher === 'object' ? row.publisher : {}
+  const sourceTag = row.source === 'clawhub' && row.claim_state !== 'claimed'
+    ? 'ClawHub'
+    : (row.source === 'enterprise' ? 'enterprise' : 'SkillHub')
+  return {
+    id: `skillhub:${canonical}`,
+    origin: 'skillhub',
+    name,
+    skillId: slug,
+    slug,
+    namespace: owner,
+    source: owner,
+    sourceLabel: canonical,
+    canonicalName: canonical,
+    version: typeof row.version === 'string' ? row.version : '',
+    description: description.slice(0, 800),
+    installs: downloads,
+    downloads,
+    realInstalls: installs,
+    stars,
+    category: typeof row.category === 'string' ? row.category : '',
+    subCategories,
+    requiresApiKey: labels.requires_api_key === 'true' || labels.requires_api_key === true || row.requires_api_key === true,
+    isPaid: labels.pricing_type === 'paid' || labels.pricing_type === 'alipay' || row.pricing_type === 'paid',
+    publisherVerified: publisher.verified === true,
+    publisherName: typeof publisher.name === 'string' ? publisher.name : '',
+    sourceTag,
+    url: `${SKILLHUB_SITE_URL}/skills/${encodeURIComponent(owner)}/${encodeURIComponent(slug)}`,
+    installable: true,
+  }
+}
+
 function previewOfPayload(payload) {
   return {
     name: payload.name,
@@ -727,41 +781,86 @@ export class SkillHub {
     }
     const results = []
     for (const row of data.data.skills) {
-      if (row === null || typeof row !== 'object') continue
-      const slug = typeof row.slug === 'string' ? row.slug.trim() : ''
-      const name = typeof row.name === 'string' ? row.name.trim() : ''
-      if (!slug || !name || slug.length > 200) continue
-      const namespace = row.namespace && typeof row.namespace === 'object' ? row.namespace : {}
-      const owner = typeof namespace.handle === 'string' && namespace.handle !== ''
-        ? namespace.handle
-        : (typeof row.ownerName === 'string' && row.ownerName !== '' ? row.ownerName : 'skillhub')
-      const canonical = typeof namespace.canonicalName === 'string' && namespace.canonicalName !== ''
-        ? namespace.canonicalName
-        : `@${owner}/${slug}`
-      const description = typeof row.description_zh === 'string' && row.description_zh.trim() !== ''
-        ? row.description_zh.trim()
-        : (typeof row.description === 'string' ? row.description.trim() : '')
-      const downloads = Number.isFinite(row.downloads) ? row.downloads : (Number.isFinite(row.installs) ? row.installs : 0)
-      results.push({
-        id: `skillhub:${slug}`,
-        origin: 'skillhub',
-        name,
-        skillId: slug,
-        slug,
-        source: owner,
-        sourceLabel: canonical,
-        canonicalName: canonical,
-        version: typeof row.version === 'string' ? row.version : '',
-        description: description.slice(0, 800),
-        installs: downloads,
-        downloads,
-        stars: Number.isFinite(row.stars) ? row.stars : 0,
-        url: `${SKILLHUB_SITE_URL}/skills/${encodeURIComponent(owner)}/${encodeURIComponent(slug)}`,
-        installable: true,
-      })
+      const item = parseSkillHubRow(row)
+      if (item) results.push(item)
       if (results.length >= 16) break
     }
     return results
+  }
+
+  async getSkillHubCategories() {
+    const now = this.now()
+    if (this._skillHubCategories && now < (this._skillHubCategoriesExpires ?? 0)) return this._skillHubCategories
+    const data = await this.fetchJson(`${SKILLHUB_BASE_URL}/api/v1/categories`, {
+      headers: { Accept: 'application/json' },
+    })
+    const items = (Array.isArray(data?.items) ? data.items : [])
+      .filter(item => item && item.active !== false && typeof item.key === 'string' && typeof item.name === 'string')
+      .map(item => ({
+        key: item.key,
+        name: item.name,
+        nameEn: typeof item.nameEn === 'string' ? item.nameEn : item.name,
+        sortOrder: Number.isFinite(item.sortOrder) ? item.sortOrder : 0,
+      }))
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+    if (items.length === 0) throw new HubError(502, 'invalid-response', 'SkillHub 没有返回可用的技能分类')
+    this._skillHubCategories = items
+    this._skillHubCategoriesExpires = now + 10 * 60 * 1000
+    return items
+  }
+
+  async browseSkillHub(options = {}) {
+    const page = Number.isInteger(options.page) ? options.page : 1
+    const pageSize = Number.isInteger(options.pageSize) ? options.pageSize : 24
+    if (page < 1 || page > 100000) throw new HubError(400, 'invalid-query', '页码超出范围')
+    if (pageSize < 1 || pageSize > 60) throw new HubError(400, 'invalid-query', '每页数量超出范围')
+    const keyword = typeof options.keyword === 'string' ? options.keyword.trim() : ''
+    if (keyword.length > 80) throw new HubError(400, 'invalid-query', '搜索关键词不能超过 80 个字符')
+    const source = typeof options.source === 'string' && options.source !== '' ? options.source : 'all'
+    if (!['all', 'clawhub', 'community'].includes(source)) throw new HubError(400, 'invalid-source', '不支持的发布来源')
+    const category = typeof options.category === 'string' ? options.category.trim() : ''
+    if (category !== '' && !/^[a-z0-9][a-z0-9-]{0,59}$/.test(category)) throw new HubError(400, 'invalid-query', '技能分类不合法')
+    const apiKey = typeof options.apiKey === 'string' && options.apiKey !== '' ? options.apiKey : 'all'
+    if (!['all', 'required', 'none'].includes(apiKey)) throw new HubError(400, 'invalid-query', 'API Key 筛选条件不合法')
+    const price = typeof options.price === 'string' && options.price !== '' ? options.price : 'all'
+    if (!['all', 'paid', 'free'].includes(price)) throw new HubError(400, 'invalid-query', '付费筛选条件不合法')
+    const sort = typeof options.sort === 'string' && options.sort !== '' ? options.sort : 'stars'
+    const sortMap = {
+      stars: { sortBy: 'stars', order: 'desc' },
+      trending: { sortBy: 'score', order: 'desc' },
+      updated_at: { sortBy: 'updated_at', order: 'desc' },
+      downloads: { sortBy: 'downloads', order: 'desc' },
+      score: { sortBy: 'score', order: 'desc' },
+    }
+    if (!Object.hasOwn(sortMap, sort)) throw new HubError(400, 'invalid-query', '排序方式不合法')
+    const params = new URLSearchParams({
+      page: String(page), pageSize: String(pageSize), sortBy: sortMap[sort].sortBy, order: sortMap[sort].order,
+    })
+    if (keyword !== '') params.set('keyword', keyword)
+    if (category !== '') params.set('category', category)
+    if (source !== 'all') params.set('source', source)
+    const labels = []
+    if (price === 'paid') labels.push('pricing_type:paid')
+    else if (price === 'free') labels.push('pricing_type:!paid')
+    if (apiKey === 'required') labels.push('requires_api_key:true')
+    else if (apiKey === 'none') labels.push('requires_api_key:false')
+    if (labels.length > 0) params.set('labels', labels.join(','))
+    const data = await this.fetchJson(`${SKILLHUB_BASE_URL}/api/skills?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+    })
+    if (data?.code !== 0 || !Array.isArray(data?.data?.skills)) {
+      throw new HubError(502, 'invalid-response', 'SkillHub 返回了无法识别的技能列表')
+    }
+    const items = data.data.skills.map(parseSkillHubRow).filter(Boolean)
+    const total = Number.isFinite(data.data.total) ? data.data.total : items.length
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      hasMore: page * pageSize < total,
+      filters: { keyword, source, category, apiKey, price, sort },
+    }
   }
 
   async search(query, options = {}) {
@@ -915,16 +1014,20 @@ export class SkillHub {
     throw new HubError(400, 'invalid-url', '无法识别该 GitHub 链接，请使用仓库、技能目录或 SKILL.md 文件链接')
   }
 
-  async resolveSkillHubSlug(slug, originalUrl = null, version = null) {
+  async resolveSkillHubSlug(slug, originalUrl = null, version = null, namespaceHint = null) {
     const cleanSlug = typeof slug === 'string' ? slug.trim() : ''
     if (cleanSlug === '' || cleanSlug.length > 200 || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(cleanSlug)) {
       throw new HubError(400, 'invalid-url', '无法识别 SkillHub 技能 slug')
     }
     const requestedVersion = typeof version === 'string' && /^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/.test(version) ? version : null
+    const normalizedNamespace = typeof namespaceHint === 'string' ? namespaceHint.trim().replace(/^@/, '') : ''
+    const requestedNamespace = normalizedNamespace !== '' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(normalizedNamespace)
+      ? normalizedNamespace
+      : null
     const encodedSlug = encodeURIComponent(cleanSlug)
     let detail
     try {
-      detail = await this.fetchJson(`${SKILLHUB_BASE_URL}/api/v1/skills/${encodedSlug}`, {
+      detail = await this.fetchJson(`${SKILLHUB_BASE_URL}/api/v1/skills/${encodedSlug}${requestedNamespace ? `?namespace=${encodeURIComponent(requestedNamespace)}` : ''}`, {
         headers: { Accept: 'application/json' },
       })
     } catch (error) {
@@ -935,8 +1038,11 @@ export class SkillHub {
     }
     let fileInfo
     try {
+      const fileQuery = new URLSearchParams()
+      if (requestedVersion) fileQuery.set('version', requestedVersion)
+      if (requestedNamespace) fileQuery.set('namespace', requestedNamespace)
       fileInfo = await this.fetchJson(
-        `${SKILLHUB_BASE_URL}/api/v1/skills/${encodedSlug}/files${requestedVersion ? `?version=${encodeURIComponent(requestedVersion)}` : ''}`,
+        `${SKILLHUB_BASE_URL}/api/v1/skills/${encodedSlug}/files${fileQuery.size > 0 ? `?${fileQuery.toString()}` : ''}`,
         { headers: { Accept: 'application/json' } },
       )
     } catch (error) {
@@ -974,7 +1080,10 @@ export class SkillHub {
       : (requestedVersion || (typeof detail?.latestVersion?.version === 'string' ? detail.latestVersion.version : ''))
     const entries = []
     for (const file of normalizedRows) {
-      const fileUrl = `${SKILLHUB_BASE_URL}/api/v1/skills/${encodedSlug}/file?path=${encodeURIComponent(file.path)}${resolvedVersion ? `&version=${encodeURIComponent(resolvedVersion)}` : ''}`
+      const fileQuery = new URLSearchParams({ path: file.path })
+      if (resolvedVersion) fileQuery.set('version', resolvedVersion)
+      if (requestedNamespace) fileQuery.set('namespace', requestedNamespace)
+      const fileUrl = `${SKILLHUB_BASE_URL}/api/v1/skills/${encodedSlug}/file?${fileQuery.toString()}`
       const data = await this.fetchLimited(fileUrl, {
         maxBytes: LIMITS.remoteFileBytes,
         as: 'buffer',
@@ -1023,6 +1132,7 @@ export class SkillHub {
         canonical[2],
         `${SKILLHUB_SITE_URL}/skills/${encodeURIComponent(canonical[1])}/${encodeURIComponent(canonical[2])}`,
         null,
+        canonical[1],
       )
       return this.registerImport(payload)
     }
@@ -1034,7 +1144,14 @@ export class SkillHub {
         try { return decodeURIComponent(part) } catch { return part }
       })
       let slug = url.searchParams.get('slug') ?? ''
-      if (slug.includes('/')) slug = slug.split('/').filter(Boolean).pop() ?? ''
+      let namespace = url.searchParams.get('namespace') ?? ''
+      if (slug.includes('/')) {
+        const slugParts = slug.split('/').filter(Boolean)
+        slug = slugParts.pop() ?? ''
+        if (namespace === '' && slugParts.length > 0) namespace = slugParts.pop().replace(/^@/, '')
+      }
+      if (namespace === '' && parts[0] === 'skills' && parts.length >= 3) namespace = parts[1]
+      else if (namespace === '' && parts.length >= 2 && !['api', 'install', 'tutorials', 'dashboard', 'enterprise-zone', 'skillpay', 'support', 'topic', 'publish', 'skills'].includes(parts[0])) namespace = parts[0]
       if (slug === '') {
         if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'skills' && parts[3]) slug = parts[3]
         else if (parts[0] === 'skills' && parts.length >= 3) slug = parts[2]
@@ -1045,7 +1162,7 @@ export class SkillHub {
       }
       if (slug === '') throw new HubError(400, 'invalid-url', '请粘贴具体的 SkillHub 技能页面链接，例如 https://skillhub.cn/skills/owner/skill')
       const version = url.searchParams.get('version')
-      payload = await this.resolveSkillHubSlug(slug, url.href, version)
+      payload = await this.resolveSkillHubSlug(slug, url.href, version, namespace || null)
     } else if (host === 'skills.sh' || host === 'www.skills.sh') {
       const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
       let idParts
