@@ -5,6 +5,24 @@
   "description": "Skill library for DSH: discover and import online skills, save and edit your own, and pick saved skills from the composer.",
   "type": "module",
   "license": "MIT",
+  "author": "Zhou-Mu",
+  "homepage": "https://github.com/Zhou-Mu/dsh-skill-hub#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zhou-Mu/dsh-skill-hub.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Zhou-Mu/dsh-skill-hub/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "agent-skills",
+    "skills",
+    "skills-sh",
+    "skill-hub"
+  ],
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -18,7 +36,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "node tests/core.test.mjs && node tests/host.test.mjs",
