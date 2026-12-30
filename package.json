@@ -1,8 +1,8 @@
 {
   "name": "@local/dsh-skill-hub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Skill library for DSH: discover and import online skills, save and edit your own, and pick saved skills from the composer.",
+  "description": "Skill library for DSH: discover and import skills from SkillHub, skills.sh, and links, save your own, and pick saved skills from the composer.",
   "type": "module",
   "license": "MIT",
   "author": "Zhou-Mu",

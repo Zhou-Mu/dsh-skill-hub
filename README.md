@@ -1,15 +1,16 @@
 # DSH Skill Hub（技能中心）
 
-一个给 DeepSeek Harness（DSH）Web GUI 用的技能管理插件：在网上发现并导入别人的技能，把自己的工作方法保存成技能，然后直接在输入框里选技能来用。
+一个给 DeepSeek Harness（DSH）Web GUI 用的技能管理插件：从 SkillHub（国内优先）和 skills.sh 发现并导入别人的技能，把自己的工作方法保存成技能，然后直接在输入框里选技能来用。
 
-> A Skill Hub plugin for DeepSeek Harness: discover and import community skills, save your own reusable skills, and pick them straight from the composer.
+> A Skill Hub plugin for DeepSeek Harness: discover and import skills from SkillHub and skills.sh, save your own reusable skills, and pick them straight from the composer.
 
 ## 功能
 
 - **侧栏独立的“技能”页面**：在“插件市场”和“自动化任务”之间新增入口，点击后查看“我的技能”和“发现技能”。
 - **输入框直接选技能**：对话输入框左侧新增“技能”按钮，可按名称或简介筛选，点击后自动把 `/技能名 ` 填进当前消息，并回到输入框继续输入。
-- **发现社区技能**：通过 skills.sh 搜索技能，读取简介、指令正文和文件清单后保存到本地技能库。
+- **发现社区技能**：同时搜索 **SkillHub（国内优先）** 与 skills.sh，可按“全部来源 / SkillHub / skills.sh”筛选；读取简介、指令正文和文件清单后保存到本地技能库。某一个来源暂时不可用时，会自动保留另一个来源的结果并提示。
 - **多种导入方式**：
+  - SkillHub 技能页面链接，或 `@作者/技能名` 规范名
   - skills.sh 技能页面链接
   - GitHub 技能目录链接
   - GitHub 上的 `SKILL.md` 文件链接或 `raw.githubusercontent.com` 链接
@@ -18,7 +19,7 @@
 - **标准、可迁移的存储格式**：每个技能都是一个普通目录，核心文件为标准 `SKILL.md`，可以随时备份、复制或迁移。
 - **真正接入 DSH 技能系统**：插件把本地技能库注册为 DSH 的 `skills` 提供方。保存后技能会出现在模型可用技能目录中，也支持用户显式 `/名称` 调用。
 - **实时刷新**：新建、导入、编辑、改名或删除技能后自动使 DSH 技能目录失效并重新发现。
-- **安全校验**：校验技能名称、frontmatter、调用开关、空正文、文件数量与大小；拒绝路径穿越、绝对路径、`.git` 和内部保留文件名。导入过程不会执行第三方技能中的脚本。
+- **安全校验**：校验技能名称、frontmatter、调用开关、空正文、文件数量与大小；拒绝路径穿越、绝对路径、`.git` 和内部保留文件名。SkillHub 导入会按官方文件清单逐个校验文件大小和 SHA-256；导入过程不会执行第三方技能中的脚本。
 
 ## 环境要求
 
@@ -68,19 +69,21 @@
 
 ### 发现和导入别人的技能
 
-- 打开 **技能 → 发现技能**，输入关键词或点击推荐主题（React、Next.js、Testing 等），搜索 skills.sh 上的社区技能。点击 **预览并获取**，确认简介、指令正文和文件清单后保存。
-- 点击右上角 **从链接导入**，粘贴 skills.sh 页面、GitHub 技能目录、`SKILL.md` 原文链接，或者直接粘贴完整的 `SKILL.md` 内容后保存。
+- 打开 **技能 → 发现技能**，输入关键词或点击推荐主题（React、Next.js、Testing 等），选择来源（默认同时搜索 SkillHub 和 skills.sh）。点击 **预览并获取**，确认简介、指令正文和文件清单后保存。
+- 点击右上角 **从链接导入**，粘贴 SkillHub 或 skills.sh 页面、GitHub 技能目录、`SKILL.md` 原文链接，输入 `@作者/技能名`，或者直接粘贴完整的 `SKILL.md` 内容后保存。
 
 支持的链接示例：
 
 ```text
+https://skillhub.cn/skills/clawhub_biostartechnology/humanizer
+@clawhub_biostartechnology/humanizer
 https://skills.sh/vercel-labs/agent-skills/vercel-react-best-practices
 https://github.com/anthropics/skills/tree/main/skills/webapp-testing
 https://github.com/<owner>/<repo>/blob/main/skills/<name>/SKILL.md
 https://raw.githubusercontent.com/<owner>/<repo>/main/skills/<name>/SKILL.md
 ```
 
-GitHub 技能目录链接和 skills.sh 快照会一并保存 `references/`、`scripts/` 等配套文件；直接粘贴或原始 `SKILL.md` 链接只包含 `SKILL.md`。
+SkillHub 导入、GitHub 技能目录链接和 skills.sh 快照会一并保存 `references/`、`scripts/` 等配套文件；直接粘贴或原始 `SKILL.md` 链接只包含 `SKILL.md`。
 
 ### 编辑和移除
 
@@ -113,8 +116,31 @@ E:\dsh\skill-hub\
 3. 当用户在消息中写入 `/技能名`，或从输入框技能选择器插入 `/技能名` 时，DSH 的 Host 会在模型步骤前识别该名称并直接注入完整技能内容，无需模型再次调用加载工具。
 4. 配套脚本和参考资料不会自动运行；模型若需要，会用普通的文件或终端工具按技能目录中的相对路径读取和使用，是否允许执行仍由 DSH 的工具权限策略决定。
 
+## 技能来源
+
+### SkillHub（`https://skillhub.cn/`，国内优先）
+
+SkillHub 的接入方式参考了其官方安装说明与开源 Open API 文档：
+
+- 搜索：`GET https://api.skillhub.cn/api/skills?keyword=...&page=1&pageSize=16&sortBy=downloads&order=desc`
+- 详情：`GET https://api.skillhub.cn/api/v1/skills/{slug}`
+- 文件清单：`GET https://api.skillhub.cn/api/v1/skills/{slug}/files`
+- 单文件内容：`GET https://api.skillhub.cn/api/v1/skills/{slug}/file?path=...&version=...`
+
+插件不会安装或执行 SkillHub CLI，而是直接调用上述免登录公开接口：先按文件清单预检数量和大小，再逐个下载文件并核对大小与 SHA-256，最后写入技能库。下载和文件读取都受插件原有的 80 个文件、单文件 1 MiB、总计 8 MiB 限制；如果 SkillHub 技能超出限制，会在预览阶段给出明确错误。官方接口采用共享资源，遇到 `429` 或网络失败时可以在界面重试，或在技能页面复制 `SKILL.md` 后使用“粘贴 SKILL.md”导入。
+
+SkillHub 官方资料：
+
+- [SkillHub 安装说明](https://skillhub.cn/install/skillhub.md)
+- [Tencent/skillhub 官方仓库与 Open API 文档](https://github.com/Tencent/skillhub/tree/main/docs)
+
+### skills.sh（备用与补充）
+
+skills.sh 的来源逻辑保持不变：使用搜索接口和技能快照下载，GitHub 来源可直接导入；部分非 GitHub 来源没有下载快照，卡片会显示“暂无下载快照”，此时可以打开来源仓库后粘贴 `SKILL.md`、GitHub 目录链接或 `@作者/技能名`。
+
 ## 安全与限制
 
+- SkillHub 技能会按官方文件清单和 SHA-256 校验完整性；校验不一致或下载失败时不会保存任何文件。
 - skills.sh 上部分非 GitHub 来源（例如 `domain.com/skill`）没有提供下载快照，搜索卡片会显示“暂无下载快照”。这类技能可以打开来源仓库后，用 `SKILL.md` 链接或粘贴文本导入。
 - 单个导入技能最多 **80 个文件**，单文件最大 **1 MiB**，总计最大 **8 MiB**。
 - 技能名称最长 64 个字符，必须匹配 `^[a-z0-9]+(?:-[a-z0-9]+)*$`。
@@ -144,7 +170,9 @@ node tests/host.test.mjs
 
 - frontmatter 解析与序列化，未知字段保留，旧字段拒绝
 - 新建、编辑、改名、删除、冲突处理与 provider 输出
+- SkillHub 搜索、详情/文件清单读取、SHA-256 校验、页面与 `@作者/技能名` 导入
 - skills.sh 搜索、技能快照解析、确认后安装及过期导入凭据
+- 两个搜索来源的合并结果与单源故障降级
 - GitHub 技能目录递归导入
 - 路径穿越、绝对路径与非法文件名拒绝
 - Host 路由注册、错误返回和 provider 激活

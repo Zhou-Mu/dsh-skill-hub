@@ -77,7 +77,7 @@ export function apply(ctx, config = {}) {
       if (typeof body.name !== 'string') throw new HubError(400, 'invalid-skill', '缺少技能名称')
       return { skill: publicSkill(await hub.getSkill(body.name), true) }
     }],
-    ['search', async (body) => hub.search(body.query)],
+    ['search', async (body) => hub.search(body.query, { source: body.source })],
     ['resolve', async (body) => hub.resolveUrl(body.url)],
     ['resolve-content', async (body) => hub.resolveContent(body.content, body.sourceUrl)],
     ['install', async (body) => ({ skill: publicSkill(await hub.installImport(body.importId), false) })],

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { SkillHub, HubError, parseSkillMarkdown, serializeSkillMarkdown } from '../core.js'
@@ -121,8 +122,11 @@ test('search maps skills.sh results and resolve/install saves all files', async 
   }
   const { root, hub, cleanup } = await makeHub(fetchImpl)
   try {
-    const found = await hub.search('react')
+    const found = await hub.search('react', { source: 'skills.sh' })
     assert.equal(found.results.length, 2)
+    assert.equal(found.sources['skills.sh'].ok, true)
+    assert.equal(found.results[0].origin, 'skills.sh')
+    assert.match(found.results[0].id, /^skills\.sh:/)
     assert.equal(found.results[0].installable, true)
     assert.equal(found.results[1].installable, false)
     assert.match(found.results[0].url, /skills\.sh/)
@@ -147,6 +151,113 @@ test('search maps skills.sh results and resolve/install saves all files', async 
       (error) => error instanceof HubError && error.code === 'no-snapshot',
     )
     assert.ok(calls.some((url) => url.includes('/api/search')))
+  } finally { await cleanup() }
+})
+
+test('SkillHub search, page/canonical import, file verification, and install', async () => {
+  const skillMd = '---\nname: skillhub-demo\ndescription: 来自 SkillHub 的演示技能\nversion: 1.2.3\n---\n\n# Demo\nDo the thing.'
+  const guide = '# Guide\n中文说明'
+  const files = [
+    { path: 'SKILL.md', contents: skillMd },
+    { path: 'references/guide.md', contents: guide },
+  ]
+  const sha = (value) => createHash('sha256').update(value).digest('hex')
+  let corrupt = false
+  const calls = []
+  const fetchImpl = async (url) => {
+    calls.push(String(url))
+    const parsed = new URL(url)
+    if (parsed.hostname === 'api.skillhub.cn' && parsed.pathname === '/api/skills') {
+      return json({ code: 0, message: 'success', data: { total: 1, skills: [{
+        slug: 'skillhub-demo', name: 'SkillHub 演示', ownerName: 'demo', version: '1.2.3',
+        namespace: { canonicalName: '@demo/skillhub-demo', handle: 'demo', publicSlug: 'skillhub-demo' },
+        downloads: 1234, stars: 56, installs: 1200, description_zh: '演示技能中文描述',
+      }] } })
+    }
+    if (parsed.hostname === 'api.skillhub.cn' && parsed.pathname === '/api/v1/skills/skillhub-demo') {
+      return json({
+        slug: 'skillhub-demo',
+        skill: { slug: 'skillhub-demo', displayName: 'SkillHub 演示', summary_zh: '演示技能中文描述', stats: { downloads: 1234, installs: 1200, stars: 56 } },
+        namespace: { canonicalName: '@demo/skillhub-demo', handle: 'demo' },
+        owner: { handle: 'demo' },
+        latestVersion: { version: '1.2.3' },
+      })
+    }
+    if (parsed.hostname === 'api.skillhub.cn' && parsed.pathname === '/api/v1/skills/skillhub-demo/files') {
+      return json({ version: '1.2.3', count: files.length, files: files.map(file => ({
+        path: file.path, size: Buffer.byteLength(file.contents), sha256: sha(file.contents + (corrupt ? '-bad' : '')),
+      })) })
+    }
+    if (parsed.hostname === 'api.skillhub.cn' && parsed.pathname === '/api/v1/skills/skillhub-demo/file') {
+      const file = files.find(item => item.path === parsed.searchParams.get('path'))
+      return file ? new Response(file.contents) : json({ error: 'file not found' }, 404)
+    }
+    return json({}, 404)
+  }
+  const { root, hub, cleanup } = await makeHub(fetchImpl)
+  try {
+    const searched = await hub.search('周报', { source: 'skillhub' })
+    assert.equal(searched.results.length, 1)
+    assert.equal(searched.results[0].origin, 'skillhub')
+    assert.equal(searched.results[0].name, 'SkillHub 演示')
+    assert.equal(searched.results[0].installs, 1234)
+    assert.equal(searched.results[0].version, '1.2.3')
+    assert.equal(searched.results[0].sourceLabel, '@demo/skillhub-demo')
+    assert.equal(searched.results[0].url, 'https://skillhub.cn/skills/demo/skillhub-demo')
+    assert.equal(searched.sources.skillhub.ok, true)
+    assert.ok(calls.some(url => url.includes('keyword=%E5%91%A8%E6%8A%A5')))
+
+    const resolved = await hub.resolveUrl('https://skillhub.cn/skills/demo/skillhub-demo?version=1.2.3')
+    assert.equal(resolved.name, 'skillhub-demo')
+    assert.equal(resolved.origin, 'skillhub')
+    assert.equal(resolved.version, '1.2.3')
+    assert.equal(resolved.sourceLabel, '@demo/skillhub-demo')
+    assert.equal(resolved.description, '来自 SkillHub 的演示技能')
+    assert.match(resolved.sourceUrl, /^https:\/\/skillhub\.cn\/skills\/demo\/skillhub-demo/)
+    assert.deepEqual(resolved.files.map(file => file.path), ['SKILL.md', 'references/guide.md'])
+    assert.equal(resolved.body, '# Demo\nDo the thing.')
+    assert.ok(calls.some(url => url.includes('/files?version=1.2.3')))
+
+    const installed = await hub.installImport(resolved.importId)
+    assert.equal(installed.origin, 'skillhub')
+    assert.equal(installed.sourceLabel, '@demo/skillhub-demo')
+    const dir = path.join(root, 'skills', 'skillhub-demo')
+    assert.equal(await fs.readFile(path.join(dir, 'references', 'guide.md'), 'utf8'), guide)
+    assert.match(await fs.readFile(path.join(dir, 'SKILL.md'), 'utf8'), /version: 1\.2\.3/)
+    const provider = hub.provider()
+    const candidates = await provider.list()
+    assert.equal(candidates[0].name, 'skillhub-demo')
+    assert.equal((await provider.get(candidates[0])).content, '# Demo\nDo the thing.')
+
+    const canonical = await hub.resolveUrl('@demo/skillhub-demo')
+    assert.equal(canonical.name, 'skillhub-demo')
+    assert.equal(canonical.origin, 'skillhub')
+
+    corrupt = true
+    await assert.rejects(
+      () => hub.resolveUrl('https://skillhub.cn/skills/demo/skillhub-demo'),
+      (error) => error instanceof HubError && error.code === 'skillhub-checksum',
+    )
+  } finally { await cleanup() }
+})
+
+test('combined search keeps working when one source is unavailable', async () => {
+  const fetchImpl = async (url) => {
+    const parsed = new URL(url)
+    if (parsed.hostname === 'api.skillhub.cn') return json({ error: 'service unavailable' }, 503)
+    if (parsed.hostname === 'skills.sh' && parsed.pathname === '/api/search') {
+      return json({ skills: [{ id: 'acme/skills/demo', source: 'acme/skills', skillId: 'demo', name: 'demo', installs: 9 }] })
+    }
+    return json({}, 404)
+  }
+  const { hub, cleanup } = await makeHub(fetchImpl)
+  try {
+    const found = await hub.search('demo')
+    assert.equal(found.partial, true)
+    assert.equal(found.sources.skillhub.ok, false)
+    assert.equal(found.sources['skills.sh'].ok, true)
+    assert.equal(found.results.length, 1)
+    assert.equal(found.results[0].origin, 'skills.sh')
   } finally { await cleanup() }
 })
 

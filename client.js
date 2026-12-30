@@ -20,10 +20,16 @@ window.__ModuleLoader__.load({
       'action.new': 'New skill',
       'action.import': 'Import from link',
       'action.refresh': 'Refresh',
-      'search.placeholder': 'Search skills.sh — React, testing, docs…',
+      'search.placeholder': 'Search SkillHub and skills.sh — React, weekly report, docs…',
       'search.button': 'Search',
-      'search.hint': 'Search is powered by skills.sh. GitHub-hosted skills can be saved with one click after preview.',
+      'search.hint': 'Search covers SkillHub (China-optimized) and skills.sh. SkillHub skills are read through the official file API and verified with SHA-256.',
       'search.try': 'Try',
+      'search.sourcesLabel': 'Sources',
+      'search.sourceAll': 'All sources',
+      'search.sourceSkillHub': 'SkillHub',
+      'search.sourceSkillsSh': 'skills.sh',
+      'search.degraded': '{source} is temporarily unavailable; showing results from the other source.',
+      'search.downloads': 'downloads',
       'search.loading': 'Searching skills.sh…',
       'search.empty': 'No skills matched. Try another keyword.',
       'search.emptyPrompt': 'Search by task, tool, or topic to discover community skills.',
@@ -31,7 +37,7 @@ window.__ModuleLoader__.load({
       'search.source': 'Source',
       'search.installs': 'installs',
       'search.preview': 'Preview & get',
-      'search.view': 'View on skills.sh',
+      'search.view': 'View source',
       'search.count': '{count} results',
       'search.noSnapshot': 'No snapshot',
       'library.loading': 'Loading saved skills…',
@@ -53,6 +59,7 @@ window.__ModuleLoader__.load({
       'library.retry': 'Retry',
       'origin.manual': 'My skill',
       'origin.skills.sh': 'From skills.sh',
+      'origin.skillhub': 'From SkillHub',
       'origin.link': 'Imported link',
       'editor.newTitle': 'New skill',
       'editor.editTitle': 'Edit skill',
@@ -82,12 +89,12 @@ window.__ModuleLoader__.load({
       'editor.error.body': 'Instructions cannot be empty.',
       'editor.resourcesNote': 'Existing scripts and references in this skill are kept when you edit it.',
       'import.title': 'Import from the web',
-      'import.subtitle': 'Supports skills.sh pages, GitHub skill folders, SKILL.md raw links, and pasted SKILL.md content.',
+      'import.subtitle': 'Supports SkillHub and skills.sh pages, GitHub skill folders, SKILL.md raw links, pasted SKILL.md content, and SkillHub names like @owner/skill.',
       'import.urlTab': 'Link',
       'import.pasteTab': 'Paste SKILL.md',
       'import.url': 'Link',
-      'import.urlHint': 'Paste a skills.sh skill page, GitHub skill folder, or raw SKILL.md URL.',
-      'import.urlPlaceholder': 'https://skills.sh/owner/repo/skill',
+      'import.urlHint': 'Paste a SkillHub or skills.sh skill page, GitHub skill folder, raw SKILL.md URL, or a SkillHub canonical name such as @owner/skill.',
+      'import.urlPlaceholder': 'https://skillhub.cn/skills/owner/skill',
       'import.paste': 'SKILL.md content',
       'import.pasteHint': 'Paste the whole file, including its YAML frontmatter with name and description.',
       'import.pastePlaceholder': '---\nname: my-skill\ndescription: What this skill does\n---\n\n# Instructions\n\n1. …',
@@ -142,10 +149,16 @@ window.__ModuleLoader__.load({
       'action.new': '新建技能',
       'action.import': '从链接导入',
       'action.refresh': '刷新',
-      'search.placeholder': '搜索 skills.sh，例如 React、测试、文档…',
+      'search.placeholder': '搜索 SkillHub / skills.sh，例如 React、周报、文档…',
       'search.button': '搜索',
-      'search.hint': '搜索由 skills.sh 提供；GitHub 来源的社区技能可在预览后一键保存到技能库。',
+      'search.hint': '搜索覆盖 SkillHub（国内优先）与 skills.sh；SkillHub 技能通过官方文件接口读取，并逐个校验 SHA-256。',
       'search.try': '试试',
+      'search.sourcesLabel': '来源',
+      'search.sourceAll': '全部来源',
+      'search.sourceSkillHub': 'SkillHub',
+      'search.sourceSkillsSh': 'skills.sh',
+      'search.degraded': '{source} 暂时不可用，当前仅显示其他来源的结果。',
+      'search.downloads': '次下载',
       'search.loading': '正在搜索 skills.sh…',
       'search.empty': '没有找到相关技能，换个关键词试试。',
       'search.emptyPrompt': '按任务、工具或主题搜索社区技能，例如 React、设计、文档。',
@@ -153,7 +166,7 @@ window.__ModuleLoader__.load({
       'search.source': '来源',
       'search.installs': '次安装',
       'search.preview': '预览并获取',
-      'search.view': '在 skills.sh 查看',
+      'search.view': '查看来源',
       'search.count': '找到 {count} 个技能',
       'search.noSnapshot': '暂无下载快照',
       'library.loading': '正在读取技能库…',
@@ -175,6 +188,7 @@ window.__ModuleLoader__.load({
       'library.retry': '重试',
       'origin.manual': '我的创作',
       'origin.skills.sh': '来自 skills.sh',
+      'origin.skillhub': '来自 SkillHub',
       'origin.link': '链接导入',
       'editor.newTitle': '新建技能',
       'editor.editTitle': '编辑技能',
@@ -204,12 +218,12 @@ window.__ModuleLoader__.load({
       'editor.error.body': '请填写指令正文。',
       'editor.resourcesNote': '编辑技能时会保留该技能已有的脚本和参考资料。',
       'import.title': '从网页导入技能',
-      'import.subtitle': '支持 skills.sh 技能页、GitHub 技能目录、SKILL.md 原始链接，也可以直接粘贴 SKILL.md 原文。',
+      'import.subtitle': '支持 SkillHub 与 skills.sh 技能页、GitHub 技能目录、SKILL.md 原始链接、粘贴原文，以及 @作者/技能名。',
       'import.urlTab': '链接',
       'import.pasteTab': '粘贴 SKILL.md',
       'import.url': '链接',
-      'import.urlHint': '粘贴 skills.sh 技能页、GitHub 技能目录，或原始 SKILL.md 链接。',
-      'import.urlPlaceholder': 'https://skills.sh/owner/repo/skill',
+      'import.urlHint': '粘贴 SkillHub 或 skills.sh 技能页、GitHub 技能目录、原始 SKILL.md 链接，也可以输入 SkillHub 规范名 @作者/技能名。',
+      'import.urlPlaceholder': 'https://skillhub.cn/skills/owner/skill',
       'import.paste': 'SKILL.md 原文',
       'import.pasteHint': '粘贴完整文件，包括以 --- 包裹的 YAML frontmatter（含 name、description）。',
       'import.pastePlaceholder': '---\nname: my-skill\ndescription: What this skill does\n---\n\n# Instructions\n\n1. …',
@@ -385,6 +399,11 @@ window.__ModuleLoader__.load({
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 38px;
   overflow-wrap: anywhere;
 }
+.dshub-result-desc {
+  margin: 10px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  min-height: 36px; overflow-wrap: anywhere;
+}
 .dshub-card-when {
   margin: 7px 0 0; padding: 7px 8px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 17px;
@@ -437,6 +456,7 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer;
 }
 .dshub-chip:hover { border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
+.dshub-chip[aria-pressed="true"] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); font-weight: 600; }
 .dshub-search-hint { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
 .dshub-results-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 0 10px; }
 .dshub-results-count { font-size: 12px; font-weight: 550; color: var(--dsw-alias-label-secondary); }
@@ -767,8 +787,8 @@ window.__ModuleLoader__.load({
     }
 
     function OriginBadge({ origin, t }) {
-      const key = origin === 'skills.sh' ? 'origin.skills.sh' : origin === 'link' ? 'origin.link' : 'origin.manual'
-      return h('span', { className: `dshub-badge${origin === 'manual' ? ' dshub-badge-accent' : ''}` }, t(key))
+      const key = origin === 'skills.sh' ? 'origin.skills.sh' : origin === 'skillhub' ? 'origin.skillhub' : origin === 'link' ? 'origin.link' : 'origin.manual'
+      return h('span', { className: `dshub-badge${origin === 'manual' || origin === 'skillhub' ? ' dshub-badge-accent' : ''}` }, t(key))
     }
 
     function RemotePreview({ preview, t, showSingleFileNote }) {
@@ -781,6 +801,7 @@ window.__ModuleLoader__.load({
               h('h3', { className: 'dshub-preview-name' }, preview.name),
               h('div', { className: 'dshub-badges', style: { marginTop: '5px' } },
                 h(OriginBadge, { origin: preview.origin, t }),
+                preview.version ? h('span', { className: 'dshub-badge dshub-badge-muted' }, `v${preview.version}`) : null,
                 preview.sourceLabel ? h('span', { className: 'dshub-badge dshub-badge-muted' }, preview.sourceLabel) : null,
                 preview.author ? h('span', { className: 'dshub-badge dshub-badge-muted' }, preview.author) : null))),
           preview.sourceUrl ? h('a', {
@@ -836,16 +857,20 @@ window.__ModuleLoader__.load({
 
     function DiscoverCard({ result, t, onPreview }) {
       const available = result.installable !== false
+      const isSkillHub = result.origin === 'skillhub'
+      const metric = isSkillHub ? t('search.downloads') : t('search.installs')
+      const sourceText = isSkillHub ? result.sourceLabel : result.source
       return h('article', { className: 'dshub-card' },
         h('div', { className: 'dshub-card-topline' },
-          h('span', { className: 'dshub-badge dshub-badge-muted' },
-            h(Glyph, { name: 'file', size: 11 }), result.source),
-          h('span', { className: 'dshub-result-installs' }, `${formatCount(result.installs)} ${t('search.installs')}`)),
+          h('span', { className: `dshub-badge${isSkillHub ? ' dshub-badge-accent' : ' dshub-badge-muted'}` },
+            h(Glyph, { name: 'file', size: 11 }), isSkillHub ? 'SkillHub' : 'skills.sh'),
+          h('span', { className: 'dshub-result-installs' }, `${formatCount(result.installs)} ${metric}`)),
         h('div', { className: 'dshub-card-head' },
           h('div', { className: 'dshub-skill-glyph', 'aria-hidden': true }, (result.name || '?').slice(0, 1)),
           h('div', { className: 'dshub-card-heading' },
             h('h3', { className: 'dshub-card-name', title: result.name }, result.name),
-            h('div', { className: 'dshub-card-source' }, result.source))),
+            h('div', { className: 'dshub-card-source', title: sourceText }, result.version ? `${sourceText} · v${result.version}` : sourceText))),
+        result.description ? h('p', { className: 'dshub-result-desc', title: result.description }, result.description) : null,
         h('div', { className: 'dshub-result-actions' },
           available
             ? h('button', { type: 'button', className: 'dshub-btn dshub-btn-primary dshub-btn-sm', onClick: () => onPreview(result) },
@@ -1114,7 +1139,7 @@ window.__ModuleLoader__.load({
     function SkillHubPage({ t }) {
       const [tab, setTab] = useState('library')
       const [library, setLibrary] = useState({ skills: [], dataDir: '', loading: true, error: null })
-      const [discover, setDiscover] = useState({ query: '', results: [], searched: false, loading: false, error: null })
+      const [discover, setDiscover] = useState({ query: '', source: 'all', results: [], sources: null, partial: false, searched: false, loading: false, error: null })
       const [modal, setModal] = useState(null)
       const [toast, setToast] = useState(null)
       const modalSeq = useRef(0)
@@ -1208,15 +1233,24 @@ window.__ModuleLoader__.load({
         void loadLibrary()
       }
 
-      const runSearch = async (query) => {
+      const runSearch = async (query, sourceOverride) => {
         const q = (query ?? discover.query).trim()
         if (q === '') return
+        const source = sourceOverride ?? discover.source
         const seq = ++searchSeq.current
-        setDiscover((prev) => ({ ...prev, query: q, loading: true, error: null, searched: true }))
-        const result = await api('search', { query: q })
+        setDiscover((prev) => ({ ...prev, query: q, source, loading: true, error: null, searched: true }))
+        const result = await api('search', { query: q, source })
         if (seq !== searchSeq.current) return
-        if (result.ok) setDiscover({ query: q, results: result.value.results || [], searched: true, loading: false, error: null })
-        else setDiscover((prev) => ({ ...prev, query: q, loading: false, error: result.error.message }))
+        if (result.ok) {
+          setDiscover((prev) => ({
+            ...prev, query: q, source, results: result.value.results || [], sources: result.value.sources || null,
+            partial: Boolean(result.value.partial), searched: true, loading: false, error: null,
+          }))
+        } else {
+          setDiscover((prev) => ({
+            ...prev, query: q, source, results: [], sources: null, partial: false, loading: false, error: result.error.message,
+          }))
+        }
       }
       const searchFor = (topic) => {
         setDiscover((prev) => ({ ...prev, query: topic }))
@@ -1267,6 +1301,10 @@ window.__ModuleLoader__.load({
         },
           h(Glyph, { name: 'compass', size: 15 }), t('tab.discover')))
 
+      const failedSources = discover.sources
+        ? Object.entries(discover.sources).filter(([, status]) => status && status.ok === false).map(([name]) => name === 'skillhub' ? 'SkillHub' : 'skills.sh')
+        : []
+
       let content = null
       if (tab === 'library') {
         if (library.loading && library.skills.length === 0) {
@@ -1309,6 +1347,20 @@ window.__ModuleLoader__.load({
             })),
           h('button', { type: 'submit', className: 'dshub-btn dshub-btn-primary dshub-search-submit', disabled: discover.loading || discover.query.trim() === '' },
             discover.loading ? h('span', { className: 'dshub-spinner' }) : null, t('search.button'))),
+          h('div', { className: 'dshub-try-row', role: 'group', 'aria-label': t('search.sourcesLabel') },
+            h('span', null, `${t('search.sourcesLabel')}: `),
+            ...[
+              ['all', t('search.sourceAll')],
+              ['skillhub', t('search.sourceSkillHub')],
+              ['skills.sh', t('search.sourceSkillsSh')],
+            ].map(([value, label]) => h('button', {
+              key: value, type: 'button', className: 'dshub-chip', 'aria-pressed': discover.source === value, disabled: discover.loading,
+              onClick: () => {
+                if (discover.source === value) return
+                setDiscover((prev) => ({ ...prev, source: value }))
+                if (discover.searched && discover.query.trim() !== '') void runSearch(discover.query, value)
+              },
+            }, label))),
           h('div', { className: 'dshub-try-row' },
             h('span', null, `${t('search.try')}: `),
             ...TOPICS.map((topic) => h('button', { key: topic, type: 'button', className: 'dshub-chip', disabled: discover.loading, onClick: () => searchFor(topic) }, topic))),
@@ -1326,9 +1378,14 @@ window.__ModuleLoader__.load({
                     h('div', { className: 'dshub-empty-icon' }, h(Glyph, { name: 'search', size: 26 })),
                     h('p', { style: { marginTop: 0 } }, t('search.empty')))
                   : [
+                    ...(failedSources.length > 0
+                      ? [h('div', { key: 'partial', className: 'dshub-notice' },
+                        h(Glyph, { name: 'alert', size: 15 }),
+                        h('span', null, fill(t('search.degraded'), { source: failedSources.join(' / ') })))]
+                      : []),
                     h('div', { key: 'head', className: 'dshub-results-head' },
                       h('span', { className: 'dshub-results-count' }, fill(t('search.count'), { count: discover.results.length })),
-                      h('span', { className: 'dshub-inline-meta' }, 'skills.sh')),
+                      h('span', { className: 'dshub-inline-meta' }, discover.source === 'skillhub' ? 'SkillHub' : discover.source === 'skills.sh' ? 'skills.sh' : 'SkillHub + skills.sh')),
                     h('div', { key: 'grid', className: 'dshub-grid' },
                       discover.results.map((result) => h(DiscoverCard, { key: result.id, result, t, onPreview: openRemote }))),
                   ])

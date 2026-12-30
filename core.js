@@ -5,12 +5,14 @@
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 export const DEFAULT_DATA_DIR = 'E:\\dsh\\skill-hub'
 export const PROVIDER_NAME = 'skill-hub'
 export const PROVIDER_RANK = 260
 export const SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const SKILLHUB_BASE_URL = 'https://api.skillhub.cn'
+export const SKILLHUB_SITE_URL = 'https://skillhub.cn'
 
 const LIMITS = {
   name: 64,
@@ -315,6 +317,7 @@ function previewOfPayload(payload) {
     sourceLabel: payload.sourceLabel ?? null,
     author: payload.author ?? null,
     installs: typeof payload.installs === 'number' ? payload.installs : null,
+    version: typeof payload.version === 'string' && payload.version !== '' ? payload.version : null,
   }
 }
 
@@ -325,7 +328,7 @@ function defaultValueMeta() {
 function cleanMeta(raw) {
   const base = defaultValueMeta()
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return base
-  const origin = ['manual', 'skills.sh', 'link'].includes(raw.origin) ? raw.origin : 'manual'
+  const origin = ['manual', 'skills.sh', 'skillhub', 'link'].includes(raw.origin) ? raw.origin : 'manual'
   return {
     version: 1,
     origin,
@@ -688,10 +691,8 @@ export class SkillHub {
     }
   }
 
-  async search(query) {
-    const q = typeof query === 'string' ? query.trim() : ''
-    if (q === '' || q.length > 80) throw new HubError(400, 'invalid-query', '请输入 1–80 个字符的搜索关键词')
-    const url = `https://skills.sh/api/search?q=${encodeURIComponent(q)}&limit=24`
+  async searchSkillsSh(query) {
+    const url = `https://skills.sh/api/search?q=${encodeURIComponent(query)}&limit=16`
     const data = await this.fetchJson(url, { headers: { Accept: 'application/json' } })
     const rows = Array.isArray(data?.skills) ? data.skills : []
     const results = []
@@ -703,7 +704,8 @@ export class SkillHub {
       if (!id || !source || !name || id.length > 240) continue
       const slug = typeof row.skillId === 'string' ? row.skillId : id.slice(source.length + 1)
       results.push({
-        id,
+        id: `skills.sh:${id}`,
+        origin: 'skills.sh',
         name,
         skillId: slug,
         source,
@@ -712,9 +714,86 @@ export class SkillHub {
         url: `https://skills.sh/${id}`,
         installable: source.split('/').length === 2,
       })
-      if (results.length >= 24) break
+      if (results.length >= 16) break
     }
-    return { query: q, results, count: results.length }
+    return results
+  }
+
+  async searchSkillHub(query) {
+    const url = `${SKILLHUB_BASE_URL}/api/skills?keyword=${encodeURIComponent(query)}&page=1&pageSize=16&sortBy=downloads&order=desc`
+    const data = await this.fetchJson(url, { headers: { Accept: 'application/json' } })
+    if (data?.code !== 0 || !Array.isArray(data?.data?.skills)) {
+      throw new HubError(502, 'invalid-response', 'SkillHub 返回了无法识别的搜索结果')
+    }
+    const results = []
+    for (const row of data.data.skills) {
+      if (row === null || typeof row !== 'object') continue
+      const slug = typeof row.slug === 'string' ? row.slug.trim() : ''
+      const name = typeof row.name === 'string' ? row.name.trim() : ''
+      if (!slug || !name || slug.length > 200) continue
+      const namespace = row.namespace && typeof row.namespace === 'object' ? row.namespace : {}
+      const owner = typeof namespace.handle === 'string' && namespace.handle !== ''
+        ? namespace.handle
+        : (typeof row.ownerName === 'string' && row.ownerName !== '' ? row.ownerName : 'skillhub')
+      const canonical = typeof namespace.canonicalName === 'string' && namespace.canonicalName !== ''
+        ? namespace.canonicalName
+        : `@${owner}/${slug}`
+      const description = typeof row.description_zh === 'string' && row.description_zh.trim() !== ''
+        ? row.description_zh.trim()
+        : (typeof row.description === 'string' ? row.description.trim() : '')
+      const downloads = Number.isFinite(row.downloads) ? row.downloads : (Number.isFinite(row.installs) ? row.installs : 0)
+      results.push({
+        id: `skillhub:${slug}`,
+        origin: 'skillhub',
+        name,
+        skillId: slug,
+        slug,
+        source: owner,
+        sourceLabel: canonical,
+        canonicalName: canonical,
+        version: typeof row.version === 'string' ? row.version : '',
+        description: description.slice(0, 800),
+        installs: downloads,
+        downloads,
+        stars: Number.isFinite(row.stars) ? row.stars : 0,
+        url: `${SKILLHUB_SITE_URL}/skills/${encodeURIComponent(owner)}/${encodeURIComponent(slug)}`,
+        installable: true,
+      })
+      if (results.length >= 16) break
+    }
+    return results
+  }
+
+  async search(query, options = {}) {
+    const q = typeof query === 'string' ? query.trim() : ''
+    if (q === '' || q.length > 80) throw new HubError(400, 'invalid-query', '请输入 1–80 个字符的搜索关键词')
+    const source = options.source === undefined || options.source === null || options.source === '' ? 'all' : options.source
+    if (!['all', 'skillhub', 'skills.sh'].includes(source)) throw new HubError(400, 'invalid-source', '不支持的搜索来源')
+    const jobs = source === 'all' ? ['skillhub', 'skills.sh'] : [source]
+    const settled = await Promise.allSettled(jobs.map(job => (
+      job === 'skillhub' ? this.searchSkillHub(q) : this.searchSkillsSh(q)
+    )))
+    const results = []
+    const sources = {}
+    const failures = []
+    for (let index = 0; index < jobs.length; index++) {
+      const job = jobs[index]
+      const outcome = settled[index]
+      if (outcome.status === 'fulfilled') {
+        sources[job] = { ok: true, count: outcome.value.length }
+        results.push(...outcome.value)
+      } else {
+        const error = outcome.reason
+        const message = error?.message ?? String(error)
+        sources[job] = { ok: false, error: message }
+        failures.push(error)
+        this.logger?.warn?.(`skill-hub: ${job} search failed: ${message}`)
+      }
+    }
+    if (failures.length === jobs.length) {
+      throw failures[0] instanceof HubError ? failures[0] : new HubError(502, 'search-failed', '所有技能来源都暂时不可用，请稍后重试')
+    }
+    return { query: q, results, count: results.length, sources, partial: failures.length > 0 }
   }
 
   async resolveSkillsShId(id, originalUrl = null) {
@@ -836,11 +915,138 @@ export class SkillHub {
     throw new HubError(400, 'invalid-url', '无法识别该 GitHub 链接，请使用仓库、技能目录或 SKILL.md 文件链接')
   }
 
+  async resolveSkillHubSlug(slug, originalUrl = null, version = null) {
+    const cleanSlug = typeof slug === 'string' ? slug.trim() : ''
+    if (cleanSlug === '' || cleanSlug.length > 200 || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(cleanSlug)) {
+      throw new HubError(400, 'invalid-url', '无法识别 SkillHub 技能 slug')
+    }
+    const requestedVersion = typeof version === 'string' && /^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/.test(version) ? version : null
+    const encodedSlug = encodeURIComponent(cleanSlug)
+    let detail
+    try {
+      detail = await this.fetchJson(`${SKILLHUB_BASE_URL}/api/v1/skills/${encodedSlug}`, {
+        headers: { Accept: 'application/json' },
+      })
+    } catch (error) {
+      if (error instanceof HubError && error.upstreamStatus === 404) {
+        throw new HubError(404, 'skillhub-not-found', `SkillHub 未找到技能「${cleanSlug}」，或该技能暂不公开`)
+      }
+      throw error
+    }
+    let fileInfo
+    try {
+      fileInfo = await this.fetchJson(
+        `${SKILLHUB_BASE_URL}/api/v1/skills/${encodedSlug}/files${requestedVersion ? `?version=${encodeURIComponent(requestedVersion)}` : ''}`,
+        { headers: { Accept: 'application/json' } },
+      )
+    } catch (error) {
+      if (error instanceof HubError && error.upstreamStatus === 404) {
+        throw new HubError(404, 'skillhub-not-found', `SkillHub 技能「${cleanSlug}」没有可读取的版本或文件`)
+      }
+      throw error
+    }
+    const rows = Array.isArray(fileInfo?.files) ? fileInfo.files : []
+    if (rows.length === 0) throw new HubError(422, 'missing-files', 'SkillHub 技能没有返回任何文件')
+    if (rows.length > LIMITS.remoteFiles) {
+      throw new HubError(413, 'too-large', `SkillHub 技能包含 ${rows.length} 个文件，超过 ${LIMITS.remoteFiles} 个上限`)
+    }
+    const normalizedRows = []
+    const seenPaths = new Set()
+    let declaredTotal = 0
+    for (const row of rows) {
+      if (row === null || typeof row !== 'object') throw new HubError(502, 'invalid-response', 'SkillHub 文件清单格式不正确')
+      const filePath = normalizeRelativePath(row.path)
+      if (seenPaths.has(filePath)) throw new HubError(502, 'invalid-response', `SkillHub 文件清单包含重复路径：${filePath}`)
+      seenPaths.add(filePath)
+      const size = Number(row.size)
+      if (!Number.isFinite(size) || size < 0) throw new HubError(502, 'invalid-response', `SkillHub 文件大小无效：${filePath}`)
+      if (size > LIMITS.remoteFileBytes) {
+        throw new HubError(413, 'too-large', `SkillHub 文件「${filePath}」超过单文件 1 MiB 限制，当前技能中心暂无法导入`)
+      }
+      declaredTotal += size
+      normalizedRows.push({ path: filePath, size, sha256: typeof row.sha256 === 'string' ? row.sha256.toLowerCase() : '' })
+    }
+    if (declaredTotal > LIMITS.remoteTotalBytes) {
+      throw new HubError(413, 'too-large', 'SkillHub 技能总大小超过 8 MiB 限制，当前技能中心暂无法导入')
+    }
+    const resolvedVersion = typeof fileInfo.version === 'string' && fileInfo.version !== ''
+      ? fileInfo.version
+      : (requestedVersion || (typeof detail?.latestVersion?.version === 'string' ? detail.latestVersion.version : ''))
+    const entries = []
+    for (const file of normalizedRows) {
+      const fileUrl = `${SKILLHUB_BASE_URL}/api/v1/skills/${encodedSlug}/file?path=${encodeURIComponent(file.path)}${resolvedVersion ? `&version=${encodeURIComponent(resolvedVersion)}` : ''}`
+      const data = await this.fetchLimited(fileUrl, {
+        maxBytes: LIMITS.remoteFileBytes,
+        as: 'buffer',
+        headers: { Accept: '*/*' },
+      })
+      if (data.length !== file.size) {
+        throw new HubError(502, 'skillhub-checksum', `SkillHub 文件大小校验失败：${file.path}`)
+      }
+      if (file.sha256 !== '' && createHash('sha256').update(data).digest('hex') !== file.sha256) {
+        throw new HubError(502, 'skillhub-checksum', `SkillHub 文件 SHA-256 校验失败：${file.path}`)
+      }
+      entries.push({ path: file.path, contents: data })
+    }
+    const skill = detail?.skill && typeof detail.skill === 'object' ? detail.skill : {}
+    const namespace = detail?.namespace && typeof detail.namespace === 'object' ? detail.namespace : {}
+    const owner = typeof detail?.owner?.handle === 'string' && detail.owner.handle !== ''
+      ? detail.owner.handle
+      : (typeof namespace.handle === 'string' && namespace.handle !== ''
+        ? namespace.handle
+        : (typeof skill.ownerName === 'string' && skill.ownerName !== '' ? skill.ownerName : 'skillhub'))
+    const canonicalName = typeof namespace.canonicalName === 'string' && namespace.canonicalName !== ''
+      ? namespace.canonicalName
+      : `@${owner}/${cleanSlug}`
+    const pageUrl = `${SKILLHUB_SITE_URL}/skills/${encodeURIComponent(owner)}/${encodeURIComponent(cleanSlug)}`
+    let sourceUrl = typeof originalUrl === 'string' ? originalUrl : pageUrl
+    try {
+      if (new URL(sourceUrl).hostname.toLowerCase() === 'api.skillhub.cn') sourceUrl = pageUrl
+    } catch { sourceUrl = pageUrl }
+    const stats = skill.stats && typeof skill.stats === 'object' ? skill.stats : {}
+    const installs = Number.isFinite(stats.downloads) ? stats.downloads : (Number.isFinite(stats.installs) ? stats.installs : null)
+    return buildRemotePayload(entries, {
+      origin: 'skillhub',
+      sourceUrl,
+      sourceLabel: canonicalName,
+      author: owner,
+      installs,
+      version: resolvedVersion || null,
+    })
+  }
+
   async resolveUrl(rawUrl) {
+    const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : ''
+    const canonical = /^@([A-Za-z0-9][A-Za-z0-9._-]*)\/([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(trimmed)
+    if (canonical) {
+      const payload = await this.resolveSkillHubSlug(
+        canonical[2],
+        `${SKILLHUB_SITE_URL}/skills/${encodeURIComponent(canonical[1])}/${encodeURIComponent(canonical[2])}`,
+        null,
+      )
+      return this.registerImport(payload)
+    }
     const url = parseHttpUrl(rawUrl)
     const host = url.hostname.toLowerCase()
     let payload
-    if (host === 'skills.sh' || host === 'www.skills.sh') {
+    if (host === 'skillhub.cn' || host === 'www.skillhub.cn' || host === 'api.skillhub.cn') {
+      const parts = url.pathname.split('/').filter(Boolean).map((part) => {
+        try { return decodeURIComponent(part) } catch { return part }
+      })
+      let slug = url.searchParams.get('slug') ?? ''
+      if (slug.includes('/')) slug = slug.split('/').filter(Boolean).pop() ?? ''
+      if (slug === '') {
+        if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'skills' && parts[3]) slug = parts[3]
+        else if (parts[0] === 'skills' && parts.length >= 3) slug = parts[2]
+        else if (parts[0] === 'skills' && parts.length === 2) slug = parts[1]
+        else if (parts.length >= 2 && !['api', 'install', 'tutorials', 'dashboard', 'enterprise-zone', 'skillpay', 'support', 'topic', 'publish'].includes(parts[0])) {
+          slug = parts[parts.length - 1]
+        }
+      }
+      if (slug === '') throw new HubError(400, 'invalid-url', '请粘贴具体的 SkillHub 技能页面链接，例如 https://skillhub.cn/skills/owner/skill')
+      const version = url.searchParams.get('version')
+      payload = await this.resolveSkillHubSlug(slug, url.href, version)
+    } else if (host === 'skills.sh' || host === 'www.skills.sh') {
       const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
       let idParts
       if (parts[0] === 'api' && parts[1] === 'download') idParts = parts.slice(2)

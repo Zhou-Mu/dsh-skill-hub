@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Skill Hub",
-    "description": "Browse and import community skills from skills.sh or GitHub links, write and save your own skills, and pick a saved skill from the composer or the new Skills sidebar page. Saved skills are registered with DSH and load on demand."
+    "description": "Discover and import skills from SkillHub (China-optimized), skills.sh, GitHub, or links; write and save your own skills; and pick a saved skill from the composer or the Skills sidebar page. SkillHub imports use the official file API with SHA-256 verification. Saved skills are registered with DSH and load on demand."
   }
 }
