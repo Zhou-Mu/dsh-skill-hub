@@ -51,6 +51,7 @@ test('invalid names and legacy invocation keys are rejected', () => {
   assert.throws(() => parseSkillMarkdown('---\nname: Bad_Name\ndescription: x\n---\nbody'), /kebab-case/)
   assert.throws(() => parseSkillMarkdown('---\nname: ok-name\ndescription: x\nmodelInvocable: true\n---\nbody'), /旧字段/)
   assert.throws(() => parseSkillMarkdown('no frontmatter'), /frontmatter/)
+  assert.throws(() => parseSkillMarkdown('---\nname: empty-body\ndescription: x\n---\n'), /缺少指令正文/)
 })
 
 test('create, edit, rename, list and delete own skills', async () => {
@@ -178,7 +179,7 @@ test('GitHub directory link imports nested resources', async () => {
         { type: 'file', path: 'skills/demo/references/guide.md', size: 5, download_url: 'https://raw.githubusercontent.com/acme/skills/main/skills/demo/references/guide.md' },
       ])
     }
-    if (url.endsWith('SKILL.md')) return new Response('---\nname: demo\ndescription: GitHub demo\n---\n# Demo')
+    if (parsed.pathname.endsWith('/contents/skills/demo/SKILL.md')) return new Response('---\nname: demo\ndescription: GitHub demo\n---\n# Demo')
     if (url.endsWith('guide.md')) return new Response('Guide')
     return new Response('', { status: 404 })
   }

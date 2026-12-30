@@ -181,6 +181,8 @@ export function parseSkillMarkdown(raw) {
   const userInvocable = values.has('user-invocable')
     ? parseBoolean(values.get('user-invocable'), 'user-invocable') !== false
     : true
+  const body = lines.slice(closing + 1).join('\n').trim()
+  if (body === '') throw new SkillFormatError('SKILL.md 缺少指令正文')
   return {
     name,
     description: description.trim(),
@@ -188,7 +190,7 @@ export function parseSkillMarkdown(raw) {
     modelInvocable,
     userInvocable,
     extras: extras.join('\n'),
-    body: lines.slice(closing + 1).join('\n').trim(),
+    body,
   }
 }
 
@@ -669,6 +671,23 @@ export class SkillHub {
     }
   }
 
+  async fetchGithubFile(owner, repo, ref, filePath, rawFallbackUrl) {
+    const api = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodePath(filePath)}?ref=${encodeURIComponent(ref)}`
+    try {
+      return await this.fetchLimited(api, {
+        maxBytes: LIMITS.remoteFileBytes,
+        as: 'buffer',
+        headers: { Accept: 'application/vnd.github.raw+json' },
+      })
+    } catch (error) {
+      if (error instanceof HubError && error.status === 413) throw error
+      if (typeof rawFallbackUrl === 'string' && rawFallbackUrl.startsWith('https://')) {
+        return this.fetchLimited(rawFallbackUrl, { maxBytes: LIMITS.remoteFileBytes, as: 'buffer', headers: { Accept: '*/*' } })
+      }
+      throw error
+    }
+  }
+
   async search(query) {
     const q = typeof query === 'string' ? query.trim() : ''
     if (q === '' || q.length > 80) throw new HubError(400, 'invalid-query', '请输入 1–80 个字符的搜索关键词')
@@ -765,10 +784,8 @@ export class SkillHub {
         } else if (item.type === 'file') {
           if (files.length >= LIMITS.remoteFiles) throw new HubError(413, 'too-large', `远程技能文件数量超过 ${LIMITS.remoteFiles} 个上限`)
           if (Number(item.size) > LIMITS.remoteFileBytes) throw new HubError(413, 'too-large', `远程文件超过 1 MiB 上限：${item.path}`)
-          if (typeof item.download_url !== 'string' || !item.download_url.startsWith('https://')) {
-            throw new HubError(422, 'invalid-source', `无法读取 GitHub 文件：${item.path}`)
-          }
-          const data = await this.fetchLimited(item.download_url, { maxBytes: LIMITS.remoteFileBytes, as: 'buffer', headers: { Accept: '*/*' } })
+          const rawFallback = typeof item.download_url === 'string' && item.download_url.startsWith('https://') ? item.download_url : undefined
+          const data = await this.fetchGithubFile(owner, repo, ref, item.path, rawFallback)
           files.push({ path: item.path.slice(dir ? dir.replace(/\/+$/, '').length + 1 : 0), contents: data })
         }
       }
@@ -791,7 +808,7 @@ export class SkillHub {
       const [owner, repo, ref, ...filePath] = parts
       if (filePath[filePath.length - 1] !== 'SKILL.md') throw new HubError(422, 'invalid-source', '原始文件链接请指向 SKILL.md；包含资源的技能建议使用 GitHub 目录或 skills.sh 链接')
       const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(ref)}/${encodePath(filePath.join('/'))}`
-      const text = await this.fetchLimited(rawUrl, { maxBytes: LIMITS.remoteFileBytes })
+      const text = (await this.fetchGithubFile(owner, repo, ref, filePath.join('/'), rawUrl)).toString('utf8')
       return buildRemotePayload([{ path: 'SKILL.md', contents: text }], {
         origin: 'link', sourceUrl: url.href, sourceLabel: `${owner}/${repo}`, author: owner, installs: null,
       })
@@ -809,7 +826,7 @@ export class SkillHub {
         throw new HubError(422, 'invalid-source', '请选择技能目录下的 SKILL.md 文件，或使用技能目录链接')
       }
       const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(ref)}/${encodePath(rest.join('/'))}`
-      const text = await this.fetchLimited(rawUrl, { maxBytes: LIMITS.remoteFileBytes })
+      const text = (await this.fetchGithubFile(owner, repo, ref, rest.join('/'), rawUrl)).toString('utf8')
       return buildRemotePayload([{ path: 'SKILL.md', contents: text }], {
         origin: 'link',
         sourceUrl: `https://github.com/${owner}/${repo}/blob/${encodeURIComponent(ref)}/${encodePath(rest.join('/'))}`,

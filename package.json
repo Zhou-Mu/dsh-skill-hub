@@ -21,8 +21,8 @@
     "README.md"
   ],
   "scripts": {
-    "test": "node tests/core.test.mjs",
-    "check": "node --check core.js && node --check index.js && node --check client.js && node tests/core.test.mjs"
+    "test": "node tests/core.test.mjs && node tests/host.test.mjs",
+    "check": "node --check core.js && node --check index.js && node --check client.js && node tests/core.test.mjs && node tests/host.test.mjs"
   },
   "engines": {
     "dsh": "^0.4.0-rc.2"

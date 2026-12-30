@@ -33,6 +33,7 @@ window.__ModuleLoader__.load({
       'search.preview': 'Preview & get',
       'search.view': 'View on skills.sh',
       'search.count': '{count} results',
+      'search.noSnapshot': 'No snapshot',
       'library.loading': 'Loading saved skills…',
       'library.emptyTitle': 'No saved skills yet',
       'library.emptyBody': 'Write your own workflow as a reusable skill, or import one from skills.sh or a link.',
@@ -154,6 +155,7 @@ window.__ModuleLoader__.load({
       'search.preview': '预览并获取',
       'search.view': '在 skills.sh 查看',
       'search.count': '找到 {count} 个技能',
+      'search.noSnapshot': '暂无下载快照',
       'library.loading': '正在读取技能库…',
       'library.emptyTitle': '还没有保存的技能',
       'library.emptyBody': '把自己的工作方法写成可复用的技能，或者从 skills.sh 与链接导入别人的技能。',
@@ -485,7 +487,7 @@ window.__ModuleLoader__.load({
   height: 28px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent;
   color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; font-weight: 550; cursor: pointer;
 }
-.dshub-segmented button[aria-selected="true"] { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); }
+.dshub-segmented button[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); }
 .dshub-segmented button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 .dshub-switch-list { display: flex; flex-direction: column; gap: 8px; }
 .dshub-switch-row {
@@ -707,7 +709,9 @@ window.__ModuleLoader__.load({
         const previous = typeof document !== 'undefined' ? document.activeElement : null
         const node = cardRef.current
         if (node) {
-          const first = node.querySelector('.dshub-modal-body input:not([disabled]), .dshub-modal-body textarea:not([disabled]), .dshub-modal-body select:not([disabled]), .dshub-modal-body button:not([disabled]), .dshub-modal-footer button:not([disabled]), .dshub-modal-header button:not([disabled]), a[href]')
+          const first = node.querySelector('.dshub-modal-body input:not([disabled]), .dshub-modal-body textarea:not([disabled]), .dshub-modal-body select:not([disabled]), .dshub-modal-body button:not([disabled])')
+            || node.querySelector('.dshub-modal-footer button:not([disabled])')
+            || node.querySelector('.dshub-modal-header button:not([disabled]), a[href]')
           const target = first || node
           try { target.focus({ preventScroll: true }) } catch { /* older focus options are harmless */ }
         }
@@ -831,6 +835,7 @@ window.__ModuleLoader__.load({
     }
 
     function DiscoverCard({ result, t, onPreview }) {
+      const available = result.installable !== false
       return h('article', { className: 'dshub-card' },
         h('div', { className: 'dshub-card-topline' },
           h('span', { className: 'dshub-badge dshub-badge-muted' },
@@ -842,8 +847,10 @@ window.__ModuleLoader__.load({
             h('h3', { className: 'dshub-card-name', title: result.name }, result.name),
             h('div', { className: 'dshub-card-source' }, result.source))),
         h('div', { className: 'dshub-result-actions' },
-          h('button', { type: 'button', className: 'dshub-btn dshub-btn-primary dshub-btn-sm', onClick: () => onPreview(result) },
-            h(Glyph, { name: 'sparkles', size: 13 }), t('search.preview')),
+          available
+            ? h('button', { type: 'button', className: 'dshub-btn dshub-btn-primary dshub-btn-sm', onClick: () => onPreview(result) },
+              h(Glyph, { name: 'sparkles', size: 13 }), t('search.preview'))
+            : h('span', { className: 'dshub-badge dshub-badge-muted' }, h(Glyph, { name: 'file', size: 11 }), t('search.noSnapshot')),
           h('span', { style: { flex: 1 } }),
           h('a', { className: 'dshub-link-btn', href: result.url, target: '_blank', rel: 'noopener noreferrer' },
             t('search.view'), h(Glyph, { name: 'external', size: 12 }))))
@@ -1007,9 +1014,9 @@ window.__ModuleLoader__.load({
           primary,
         ].filter(Boolean),
       },
-      h('div', { className: 'dshub-segmented', role: 'tablist', 'aria-label': t('import.title') },
-        h('button', { type: 'button', role: 'tab', 'aria-selected': (modal.mode || 'url') === 'url', disabled: busy, onClick: () => setMode('url') }, t('import.urlTab')),
-        h('button', { type: 'button', role: 'tab', 'aria-selected': modal.mode === 'paste', disabled: busy, onClick: () => setMode('paste') }, t('import.pasteTab'))),
+      h('div', { className: 'dshub-segmented', role: 'group', 'aria-label': t('import.title') },
+        h('button', { type: 'button', 'aria-pressed': (modal.mode || 'url') === 'url', disabled: busy, onClick: () => setMode('url') }, t('import.urlTab')),
+        h('button', { type: 'button', 'aria-pressed': modal.mode === 'paste', disabled: busy, onClick: () => setMode('paste') }, t('import.pasteTab'))),
       errorBanner(modal.error),
       h('form', { className: 'dshub-form-grid', onSubmit: formSubmit },
         (modal.mode || 'url') === 'url'
@@ -1051,22 +1058,24 @@ window.__ModuleLoader__.load({
       const preview = modal.preview || null
       const loading = Boolean(modal.loading)
       const existing = Boolean(preview && libraryNames.has(preview.name))
+      const loadError = modal.loadError || null
+      const installError = modal.installError || null
       const patch = (changes) => setModal((prev) => prev && prev._seq === seq ? { ...prev, ...changes } : prev)
       const install = async () => {
         if (busy || loading || !preview || existing) return
-        patch({ busy: true, error: null })
+        patch({ busy: true, installError: null })
         const result = await api('install', { importId: preview.importId })
         if (result.ok) onInstalled(result.value.skill)
-        else patch({ busy: false, error: result.error.message })
+        else patch({ busy: false, installError: result.error.message })
       }
       const footer = [
         h('button', { key: 'close', type: 'button', className: 'dshub-btn dshub-btn-secondary', disabled: busy, onClick: onClose }, t('remote.close')),
-        loading || modal.error
-          ? h('button', { key: 'retry', type: 'button', className: 'dshub-btn dshub-btn-primary', disabled: busy || loading, onClick: onRetry },
-            h(Glyph, { name: 'refresh', size: 14 }), t('remote.retry'))
-          : h('button', { key: 'install', type: 'button', className: 'dshub-btn dshub-btn-primary', disabled: busy || existing, onClick: install },
+        !loading && preview
+          ? h('button', { key: 'install', type: 'button', className: 'dshub-btn dshub-btn-primary', disabled: busy || existing, onClick: install },
             busy ? h('span', { className: 'dshub-spinner' }) : h(Glyph, { name: 'check', size: 15 }),
-            busy ? t('import.saving') : existing ? t('import.existsShort') : t('import.save')),
+            busy ? t('import.saving') : existing ? t('import.existsShort') : t('import.save'))
+          : h('button', { key: 'retry', type: 'button', className: 'dshub-btn dshub-btn-primary', disabled: busy || loading, onClick: onRetry },
+            h(Glyph, { name: 'refresh', size: 14 }), t('remote.retry')),
       ]
       return h(Modal, {
         t, title: modal.result?.name || t('search.preview'), subtitle: modal.result?.source || '', onClose, busy, wide: true, footer,
@@ -1074,8 +1083,8 @@ window.__ModuleLoader__.load({
       loading
         ? h('div', { className: 'dshub-loading-panel' }, h('span', { className: 'dshub-spinner dshub-spinner-lg' }), h('span', null, t('remote.loading')))
         : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-          modal.error ? h(ErrorBanner, { message: modal.error, t }) : null,
-          modal.error && modal.result?.url ? h('a', { className: 'dshub-link-btn', href: modal.result.url, target: '_blank', rel: 'noopener noreferrer' }, t('search.view'), h(Glyph, { name: 'external', size: 12 })) : null,
+          loadError || installError ? h(ErrorBanner, { message: loadError || installError, t }) : null,
+          loadError && modal.result?.url ? h('a', { className: 'dshub-link-btn', href: modal.result.url, target: '_blank', rel: 'noopener noreferrer' }, t('search.view'), h(Glyph, { name: 'external', size: 12 })) : null,
           preview && existing ? h(ErrorBanner, { message: fill(t('import.exists'), { name: preview.name }), t }) : null,
           preview ? h(RemotePreview, { preview, t, showSingleFileNote: false }) : null))
     }
@@ -1169,16 +1178,16 @@ window.__ModuleLoader__.load({
       const openDelete = (skill) => openModal({ type: 'delete', skill, busy: false, error: null })
       const openImport = () => openModal({ type: 'import', mode: 'url', url: '', content: '', preview: null, busy: false, error: null })
       const openRemote = (result) => {
-        const seq = openModal({ type: 'remote', result, loading: true, preview: null, error: null, busy: false })
+        const seq = openModal({ type: 'remote', result, loading: true, preview: null, loadError: null, installError: null, busy: false })
         void resolveRemote(seq, result)
       }
       const resolveRemote = async (seq, result) => {
         if (modalSeq.current !== seq) return
-        setModal((prev) => prev && prev._seq === seq ? { ...prev, loading: true, error: null, preview: null } : prev)
+        setModal((prev) => prev && prev._seq === seq ? { ...prev, loading: true, loadError: null, installError: null, preview: null } : prev)
         const response = await api('resolve', { url: result.url })
         if (modalSeq.current !== seq) return
-        if (response.ok) setModal((prev) => prev && prev._seq === seq ? { ...prev, loading: false, preview: response.value } : prev)
-        else setModal((prev) => prev && prev._seq === seq ? { ...prev, loading: false, error: response.error.message } : prev)
+        if (response.ok) setModal((prev) => prev && prev._seq === seq ? { ...prev, loading: false, loadError: null, preview: response.value } : prev)
+        else setModal((prev) => prev && prev._seq === seq ? { ...prev, loading: false, loadError: response.error.message } : prev)
       }
 
       const onSaved = (skill) => {
@@ -1233,11 +1242,29 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'dshub-btn dshub-btn-primary', onClick: openNew },
             h(Glyph, { name: 'plus', size: 16 }), t('action.new'))))
 
-      const tabs = h('div', { className: 'dshub-tabs', role: 'tablist', 'aria-label': t('tabs.label') },
-        h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'library', className: 'dshub-tab', onClick: () => setTab('library') },
+      const onTabKeyDown = (event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+        event.preventDefault()
+        const next = tab === 'library' ? 'discover' : 'library'
+        setTab(next)
+        if (typeof document !== 'undefined') {
+          requestAnimationFrame(() => {
+            const node = document.getElementById(`dshub-tab-${next}`)
+            if (node && typeof node.focus === 'function') node.focus()
+          })
+        }
+      }
+      const tabs = h('div', { className: 'dshub-tabs', role: 'tablist', 'aria-label': t('tabs.label'), onKeyDown: onTabKeyDown },
+        h('button', {
+          type: 'button', role: 'tab', id: 'dshub-tab-library', 'aria-controls': 'dshub-panel-library',
+          'aria-selected': tab === 'library', tabIndex: tab === 'library' ? 0 : -1, className: 'dshub-tab', onClick: () => setTab('library'),
+        },
           h(Glyph, { name: 'book', size: 15 }), t('tab.library'),
           h('span', { className: 'dshub-tab-count' }, String(library.skills.length))),
-        h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'discover', className: 'dshub-tab', onClick: () => setTab('discover') },
+        h('button', {
+          type: 'button', role: 'tab', id: 'dshub-tab-discover', 'aria-controls': 'dshub-panel-discover',
+          'aria-selected': tab === 'discover', tabIndex: tab === 'discover' ? 0 : -1, className: 'dshub-tab', onClick: () => setTab('discover'),
+        },
           h(Glyph, { name: 'compass', size: 15 }), t('tab.discover')))
 
       let content = null
@@ -1245,7 +1272,7 @@ window.__ModuleLoader__.load({
         if (library.loading && library.skills.length === 0) {
           content = h('div', { className: 'dshub-loading-row' }, h('span', { className: 'dshub-spinner' }), h('span', null, t('library.loading')))
         } else if (library.error && library.skills.length === 0) {
-          content = h('div', { style: { padding: '18px 0' } }, h(ErrorBanner, { message: `${t('library.loadFailed')}：${library.error}`, t, busy: library.loading, onRetry: () => void loadLibrary() }))
+          content = h('div', { style: { padding: '18px 0' } }, h(ErrorBanner, { message: `${t('library.loadFailed')}: ${library.error}`, t, busy: library.loading, onRetry: () => void loadLibrary() }))
         } else if (library.skills.length === 0) {
           content = h('div', { className: 'dshub-empty' },
             h('div', { className: 'dshub-empty-icon' }, h(Glyph, { name: 'book', size: 28 })),
@@ -1289,7 +1316,7 @@ window.__ModuleLoader__.load({
           discover.loading
             ? h('div', { className: 'dshub-loading-row' }, h('span', { className: 'dshub-spinner' }), h('span', null, t('search.loading')))
             : discover.error
-              ? h('div', { style: { marginTop: '6px' } }, h(ErrorBanner, { message: `${t('search.error')}：${discover.error}`, t, busy: discover.loading, onRetry: () => void runSearch(discover.query) }))
+              ? h('div', { style: { marginTop: '6px' } }, h(ErrorBanner, { message: `${t('search.error')}: ${discover.error}`, t, busy: discover.loading, onRetry: () => void runSearch(discover.query) }))
               : !discover.searched
                 ? h('div', { className: 'dshub-empty', style: { marginTop: '8px', padding: '44px 20px' } },
                   h('div', { className: 'dshub-empty-icon' }, h(Glyph, { name: 'compass', size: 28 })),
@@ -1330,7 +1357,10 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'dshub-page' },
         h('style', null, css),
-        h('div', { className: 'dshub-page-inner' }, header, tabs, content),
+        h('div', { className: 'dshub-page-inner' }, header, tabs,
+          h('div', {
+            role: 'tabpanel', id: `dshub-panel-${tab}`, 'aria-labelledby': `dshub-tab-${tab}`,
+          }, content)),
         modalNode,
         toast ? h('div', {
           className: `dshub-toast ${toast.kind === 'error' ? 'dshub-toast-error' : 'dshub-toast-success'}`, role: 'status', 'aria-live': 'polite',
@@ -1349,7 +1379,14 @@ window.__ModuleLoader__.load({
       const triggerRef = useRef(null)
       const popRef = useRef(null)
       const searchRef = useRef(null)
+      const editorRef = useRef(null)
       const loadSeq = useRef(0)
+
+      const rememberEditorFocus = () => {
+        if (typeof document === 'undefined') return
+        const active = document.activeElement
+        if (active && active.isContentEditable && active !== triggerRef.current) editorRef.current = active
+      }
 
       const load = useCallback(async () => {
         const seq = ++loadSeq.current
@@ -1440,7 +1477,16 @@ window.__ModuleLoader__.load({
           setInsertError(t('picker.stale'))
           return
         }
-        close(true)
+        setOpen(false)
+        setInsertError(null)
+        const editor = editorRef.current
+        if (editor && editor.isConnected) {
+          requestAnimationFrame(() => {
+            try { editor.focus({ preventScroll: true }) } catch { /* best effort */ }
+          })
+        } else if (triggerRef.current) {
+          try { triggerRef.current.focus({ preventScroll: true }) } catch { /* best effort */ }
+        }
       }
 
       const onSearchKeyDown = (event) => {
@@ -1527,7 +1573,7 @@ window.__ModuleLoader__.load({
         h('style', null, css),
         h('button', {
           ref: triggerRef, type: 'button', className: 'dshub-pick-trigger', 'aria-haspopup': 'dialog', 'aria-expanded': open,
-          title: t('picker.tooltip'), 'aria-label': t('picker.tooltip'), onClick: toggle,
+          title: t('picker.tooltip'), 'aria-label': t('picker.tooltip'), onPointerDown: rememberEditorFocus, onClick: toggle,
         },
         h(Glyph, { name: 'skills', size: 17 }), h('span', { className: 'dshub-pick-label' }, t('picker.button')),
         h(Glyph, { name: 'chevronDown', size: 12, strokeWidth: 2 })),
